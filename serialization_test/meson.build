@@ -48,3 +48,9 @@ executable(
     , include_directories: inc
     , dependencies: [common_deps]
 )
+executable(
+    'generic_io_stream_importer_exporter_test'
+    , ['GenericIOStreamImporterExporterTest.cpp']
+    , include_directories: inc
+    , dependencies: [common_deps]
+)

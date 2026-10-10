@@ -5,6 +5,29 @@ add_project_arguments(
   language: 'cpp'
 )
 
+if build_machine.system() == 'windows'
+    common_deps += declare_dependency(link_args: 'bcrypt.lib')
+    common_deps += declare_dependency(link_args: 'crypt32.lib')
+    add_global_arguments('/bigobj', language: 'cpp')
+    add_global_arguments('/Zc:externC-', language: 'cpp')
+    add_global_arguments('-DUNICODE', language: 'cpp')
+    add_global_arguments('-D_UNICODE', language: 'cpp')
+    add_global_arguments('-D_WIN32_WINNT=0x0601', language: 'cpp')
+    add_global_arguments('-DWINVER=0x0601', language: 'cpp')
+    #add_global_arguments('-DBOOST_USE_WINAPI_VERSION=BOOST_WINAPI_VERSION_WIN7', language: 'cpp')
+    add_global_link_arguments('/NODEFAULTLIB:libcmt.lib', language: 'cpp')
+endif
+
+if build_machine.system() == 'linux'
+    add_global_arguments('-Wno-unknown-pragmas', language: 'cpp')
+    add_global_arguments('-Wno-unused-function', language: 'cpp')
+    add_global_arguments('-Wno-reorder', language: 'cpp')
+    if get_option('buildtype') != 'release'
+        add_global_arguments('-fno-omit-frame-pointer', language: 'cpp')
+        add_global_arguments('-fno-omit-frame-pointer', language: 'c')
+    endif
+endif
+
 subdir('external')
 
 inc = include_directories('.')
@@ -54,19 +77,6 @@ protobuf_gen = generator(protoc, \
   arguments : ['--proto_path=@CURRENT_SOURCE_DIR@', '--cpp_out=@BUILD_DIR@', '@INPUT@'])
 
 #add_global_arguments('-DBOOST_LOG_DYN_LINK', language: 'cpp')
-
-if build_machine.system() == 'windows'
-    common_deps += declare_dependency(link_args: 'bcrypt.lib')
-    common_deps += declare_dependency(link_args: 'crypt32.lib')
-    add_global_arguments('/bigobj', language: 'cpp')
-    add_global_arguments('/Zc:externC-', language: 'cpp')
-    add_global_arguments('-DUNICODE', language: 'cpp')
-    add_global_arguments('-D_UNICODE', language: 'cpp')
-    add_global_arguments('-D_WIN32_WINNT=0x0601', language: 'cpp')
-    add_global_arguments('-DWINVER=0x0601', language: 'cpp')
-    #add_global_arguments('-DBOOST_USE_WINAPI_VERSION=BOOST_WINAPI_VERSION_WIN7', language: 'cpp')
-    add_global_link_arguments('/NODEFAULTLIB:libcmt.lib', language: 'cpp')
-endif
 
 subdir('prebuild')
 subdir('clock_logic_test')
