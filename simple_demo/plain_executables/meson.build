@@ -32,10 +32,19 @@ tm_simple_demo_main_logic_exec = executable(
     , dependencies: [common_deps, tm_simple_demo_boost_dep]
 )
 
+tm_simple_demo_plain_gui_cpp_flags = []
+if build_machine.system() == 'windows'
+    tm_simple_demo_plain_gui_cpp_flags += ['/bigobj']
+else
+    # Relax warnings for complex template instantiation in gRPC/transport headers
+    tm_simple_demo_plain_gui_cpp_flags += ['-Wno-error=unused-but-set-variable', '-Wno-error=unused-local-typedefs']
+endif
+
 plain_gui_library = static_library(
     'plain_gui_library'
     , ['EnablerGUIDataFlow.cpp', test_gen_out]
     , include_directories: inc
+    , cpp_args: tm_simple_demo_plain_gui_cpp_flags
     , dependencies: [common_deps]
 )
 
