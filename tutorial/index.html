@@ -84,7 +84,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .topbar nav a:hover { color: var(--fg); background: var(--accent-soft); text-decoration: none; }
 .hero { padding: 2rem 0 1.5rem; }
 .hero .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; color: var(--accent); font-weight: 600; margin-bottom: .6rem; }
-.hero p.lead { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); max-width: 64ch; }
+.lead { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); max-width: 64ch; }
 .graph3d-wrap { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: radial-gradient(1200px 500px at 50% -10%, var(--accent-soft), transparent 60%); }
 #graph3d { width: 100%; height: 400px; cursor: grab; }
 #graph3d:active { cursor: grabbing; }
@@ -162,7 +162,8 @@ li { margin-bottom: .3rem; }
     <span class="brand">TM Kit 数据流入门</span>
     <nav>
       <a href="#paradigms">编程范式</a>
-      <a href="#first-program">第一个程序</a>
+      <a href="#dataflow">数据流图</a>
+      <a href="#first-program">程序结构</a>
       <a href="#nodes">节点类型</a>
       <a href="#connections">图连接</a>
       <a href="#modes">运行模式</a>
@@ -172,10 +173,49 @@ li { margin-bottom: .3rem; }
 </div>
 
 <div class="page">
-<header class="hero">
-  <div class="kicker">TM Kit 框架 · tm_infra · 数据流图</div>
-  <h1>把程序看成一张数据流图</h1>
-  <p class="lead">TM Kit 用「节点 + 边」组织程序：数据从导入节点流入，经动作节点变换，从导出节点流出。本文依次介绍编程范式、节点类型、图连接与运行模式。</p>
+<main>
+<section id="paradigms">
+  <div class="eyebrow">编程范式</div>
+  <h2>程序 = 数据结构 + 算法</h2>
+  <p>这是对程序结构的一句经典概括：程序由「数据结构」和「算法」两部分组成——前者决定数据如何组织与交换，后者决定数据如何被加工处理。</p>
+  <div class="grid cols-2">
+    <div class="card"><h4 style="margin-top:0">数据结构</h4><p style="font-size:.92rem">数据<strong>如何组织与交换</strong>：以什么结构存放、在模块之间以什么形式传递。它是模块之间的「交换协议」。</p></div>
+    <div class="card"><h4 style="margin-top:0">算法</h4><p style="font-size:.92rem">数据<strong>如何被加工</strong>：对数据做哪些运算与变换，把输入加工成输出。它是每个处理步骤的具体逻辑。</p></div>
+  </div>
+  <p style="margin-top:1rem">这套「把程序拆成数据结构 + 算法、再连成一张图」的思路，来自三种编程范式——点击标签查看详细解释：</p>
+
+  <div class="tabs" id="paradigmTabs" role="tablist">
+    <button class="active" data-tab="oop" role="tab">面向对象 OOP</button>
+    <button data-tab="functional" role="tab">函数式 functional</button>
+    <button data-tab="dataflow" role="tab">数据流 dataflow</button>
+  </div>
+
+  <div class="card" id="paradigm-panel-oop" style="margin-top:1rem">
+    <h3 style="margin-top:0">面向对象（Object-Oriented Programming）</h3>
+    <p><strong>一句话：</strong>把「数据」和「操作这些数据的行为」打包成对象，对象之间通过消息协作。</p>
+    <p><strong>核心思想：</strong>程序由一群对象组成，每个对象持有自己的状态（字段）并暴露行为（方法）。三大特征是封装、继承、多态。状态分散在对象里、随时间变化，对象之间通过调用彼此的方法来协作。</p>
+    <p><strong>生活类比：</strong>像一家公司——每个员工（对象）管理自己的状态，别人通过调用其方法（消息）来协作，而不必了解其内部状态如何存放。</p>
+  </div>
+
+  <div class="card" id="paradigm-panel-functional" style="margin-top:1rem" hidden>
+    <h3 style="margin-top:0">函数式（Functional Programming）</h3>
+    <p><strong>一句话：</strong>把计算看成函数套函数——输入进、输出出，尽量不改变外部状态。</p>
+    <p><strong>核心思想：</strong>函数是一等公民；推崇<strong>纯函数</strong>（同样的输入一定得到同样的输出、没有副作用）；数据不可变；用「组合」把小的纯函数拼成大的逻辑。</p>
+    <p><strong>生活类比：</strong>像数学公式，或流水线上的标准化工位——输入原料、输出成品，工位本身不保留状态。</p>
+  </div>
+
+  <div class="card" id="paradigm-panel-dataflow" style="margin-top:1rem" hidden>
+    <h3 style="margin-top:0">数据流（Dataflow）</h3>
+    <p><strong>一句话：</strong>把程序看成一张图，数据沿「边」在「节点」之间流动。</p>
+    <p><strong>核心思想：</strong>程序 = 节点 + 边。节点是处理数据的工位，边是数据流动的管道。数据到达哪个节点，哪个节点就被「激活」去处理；节点之间不直接互相调用，只通过数据流动协作。</p>
+    <p><strong>生活类比：</strong>像电路（电流沿导线流动）、流水线（工件沿传送带流动）、自来水系统（水沿管道流动）。</p>
+  </div>
+</section>
+
+<section id="dataflow">
+  <div class="eyebrow">TM Kit 概述</div>
+  <h2>把程序看成一张数据流图</h2>
+  <p class="lead">TM Kit 用「节点 + 边」组织程序：数据从导入节点流入，经动作节点变换，从导出节点流出。</p>
   <div class="graph3d-wrap">
     <div id="graph3d"></div>
     <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子沿边流动</div>
@@ -193,51 +233,10 @@ li { margin-bottom: .3rem; }
     <span class="item"><span class="dot" style="background:#EC4899"></span>数据·响应</span>
     <span class="item">粒子越接近下游越亮、越大（时间维度）</span>
   </div>
-</header>
-
-<main>
-<section id="paradigms">
-  <div class="eyebrow">概述</div>
-  <h2>程序 = 数据结构 + 算法</h2>
-  <p>这是对程序结构的一句经典概括。在 TM Kit 中，这一对应关系同样成立：</p>
+  <p style="margin-top:1rem">回到上一节的「程序 = 数据结构 + 算法」，在 TM Kit 中这一对应关系同样成立：</p>
   <div class="grid cols-2">
     <div class="card"><h4 style="margin-top:0">数据结构 → 节点的数据定义</h4><p style="font-size:.92rem">就是<strong>节点之间交换的数据</strong>：importer 产出什么类型、action 输入什么输出什么、exporter 消费什么类型、facility 的订单和响应长什么样。它是「节点之间的数据交换协议」——连错类型，编译期就报错。</p></div>
     <div class="card"><h4 style="margin-top:0">算法 → 节点的处理逻辑</h4><p style="font-size:.92rem">就是<strong>节点内部的处理逻辑</strong>：action 怎么把输入变成输出、facility 怎么按订单给出响应。它通常写成纯函数（<code>liftPure</code>），也可以是一个自定义对象（继承 <code>AbstractAction</code> 等）。</p></div>
-  </div>
-  <p style="margin-top:1rem">这套「把程序拆成数据结构 + 算法、再连成一张图」的思路，来自三种编程范式——点击标签查看详细解释：</p>
-
-  <div class="tabs" id="paradigmTabs" role="tablist">
-    <button class="active" data-tab="oop" role="tab">面向对象 OOP</button>
-    <button data-tab="functional" role="tab">函数式 functional</button>
-    <button data-tab="dataflow" role="tab">数据流 dataflow</button>
-  </div>
-
-  <div class="card" id="paradigm-panel-oop" style="margin-top:1rem">
-    <h3 style="margin-top:0">面向对象（Object-Oriented Programming）</h3>
-    <p><strong>一句话：</strong>把「数据」和「操作这些数据的行为」打包成对象，对象之间通过消息协作。</p>
-    <p><strong>核心思想：</strong>程序由一群对象组成，每个对象持有自己的状态（字段）并暴露行为（方法）。三大特征是封装、继承、多态。状态分散在对象里、随时间变化，对象之间通过调用彼此的方法来协作。</p>
-    <p><strong>生活类比：</strong>像一家公司——每个员工（对象）管理自己的状态，别人通过调用其方法（消息）来协作，而不必了解其内部状态如何存放。</p>
-    <p><strong>在 TM Kit 里的角色：</strong>节点可以用对象来实现——继承 <code>AbstractImporter</code> / <code>AbstractAction</code> / <code>AbstractExporter</code>，对象持有自己的状态（缓存、连接等）。但框架刻意把「结构」交给图，对象只作为「实现载体」。</p>
-  </div>
-
-  <div class="card" id="paradigm-panel-functional" style="margin-top:1rem" hidden>
-    <h3 style="margin-top:0">函数式（Functional Programming）</h3>
-    <p><strong>一句话：</strong>把计算看成函数套函数——输入进、输出出，尽量不改变外部状态。</p>
-    <p><strong>核心思想：</strong>函数是一等公民；推崇<strong>纯函数</strong>（同样的输入一定得到同样的输出、没有副作用）；数据不可变；用「组合」把小的纯函数拼成大的逻辑。</p>
-    <p><strong>生活类比：</strong>像数学公式，或流水线上的标准化工位——输入原料、输出成品，工位本身不保留状态。</p>
-    <p><strong>在 TM Kit 里的角色：</strong>这是节点内部默认的形态——action 通常写成纯函数（<code>liftPure</code>），同样的输入产出同样的输出，不依赖、也不修改外部状态。这带来了可测试、可回测。</p>
-  </div>
-
-  <div class="card" id="paradigm-panel-dataflow" style="margin-top:1rem" hidden>
-    <h3 style="margin-top:0">数据流（Dataflow）</h3>
-    <p><strong>一句话：</strong>把程序看成一张图，数据沿「边」在「节点」之间流动。</p>
-    <p><strong>核心思想：</strong>程序 = 节点 + 边。节点是处理数据的工位，边是数据流动的管道。数据到达哪个节点，哪个节点就被「激活」去处理；节点之间不直接互相调用，只通过数据流动协作。</p>
-    <p><strong>生活类比：</strong>像电路（电流沿导线流动）、流水线（工件沿传送带流动）、自来水系统（水沿管道流动）。</p>
-    <p><strong>在 TM Kit 里的角色：</strong>这是 TM Kit 的核心——整张图就是数据流：importer 把数据引入、action 变换、exporter 导出，数据带着时间戳流动。</p>
-  </div>
-
-  <div class="callout">
-    <p><strong>总结：TM Kit = 数据流（结构）+ 函数式（节点内部），对象只是实现载体。</strong>图提供「数据如何流动」的结构，节点内部的 action 写成纯函数，对象只在需要自定义状态时登场。这套组合的核心收益是——<strong>同一份业务逻辑，既可实时运行，也可用历史数据回测，无需修改</strong>。</p>
   </div>
 </section>
 
