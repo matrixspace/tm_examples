@@ -1,0 +1,73 @@
+# TM Kit 数据流图入门培训材料 + 配套示例
+
+**任务开始时间：** 2026-11-29  
+**任务结束时间：** 2026-11-29  
+**状态：** 完成  
+**分支：** `feature/dataflow-intro-tutorial`（commit `a672a00`）
+
+## 背景
+
+面向初级开发人员（可能非 C++ 背景）产出一套介绍 TM Kit 框架（聚焦 tm_infra 的**数据流图**）的培训材料，以及配套示例程序。
+
+要求：浅显易懂、尽量少涉及具体代码实现、覆盖主要节点类型与图的连接方式；结构上先铺垫主流编程范式，再引出 tm_infra 的范式思想。
+
+## 方案（含被放弃的方案和原因）
+
+- 培训材料 = **单个 HTML 页**（`tutorial/index.html`），用 HTML 元素 + JS 库（three.js、highlight.js）做交互式、可视化呈现；交付方式 = 仓库文件 + 发布页（Artifact）。
+- 可视化 = three.js 做 3D 交互图（可旋转/缩放、数据粒子沿边流动）作主视觉；核心概念用 2D SVG 动画讲清。
+- 运行模式只讲 `RealTimeApp` 与 `TopDownSinglePassIterationApp`（`SinglePassIterationApp` 一句话带过）——用户明确要求。
+- 配套示例 6 个（三类节点、on-order facility、连接方式、双模、多输入/多输出、Graphviz）。
+- 培训材料形态从 Markdown 改为单 HTML 页——用户中途变更。
+
+## 代码改动（按文件列出）
+
+- 新增 `tutorial/index.html` —— 单 HTML 培训页（含 3D 图、2D SVG、交互式切换、6 示例指南）。
+- 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
+- 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
+- 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
+- 新增 `tutorial/ex2_on_order_facility/` —— 按单设施（liftPureOnOrderFacility + Key/KeyedData）。
+- 新增 `tutorial/ex3_connection_styles/` —— 命令式 vs 声明式两种连接写法。
+- 新增 `tutorial/ex4_two_modes/` —— 同一份模板化图，实时 / 回测双模。
+- 新增 `tutorial/ex5_multi_io/` —— 多输出（liftMulti / dispatchTupleAction）+ 多输入（kleisli2 + variant）。
+- 新增 `tutorial/ex6_graphviz/` —— writeGraphVizDescription 输出 DOT。
+- 修改根 `meson.build` —— 加 `subdir('tutorial')`。
+- 修改根 `README.md` —— 加 tutorial 指引。
+
+## 测试与验证
+
+构建（release，gcc-toolset-15，`source build-common/build-env-setting.sh`）：
+
+```bash
+ninja -C builddir_release -j4 \
+  tutorial/ex1_hello_pipeline/ex1_hello_pipeline \
+  tutorial/ex2_on_order_facility/ex2_on_order_facility \
+  tutorial/ex3_connection_styles/ex3_connection_styles \
+  tutorial/ex4_two_modes/ex4_two_modes \
+  tutorial/ex5_multi_io/ex5_multi_io \
+  tutorial/ex6_graphviz/ex6_graphviz
+```
+
+6 个目标全部编译链接通过。运行结果：
+
+| 示例 | 命令 | 结果 |
+|---|---|---|
+| ex1 | `./tutorial/ex1_hello_pipeline/ex1_hello_pipeline` | 打印 0,2,4,6,8…（翻倍）✓ |
+| ex2 | `./tutorial/ex2_on_order_facility/ex2_on_order_facility` | 订单 0→0、1→1、2→4、3→9…（平方）✓ |
+| ex3 | `… declarative` / `… imperative` | 均输出 84（42×2）✓ |
+| ex4 | `… top_down` | 6 条 2020-01-01 历史时间戳，跑完自然结束 ✓ |
+| ex4 | `… real_time` | 按挂钟时间每 1s 一条，6s 后结束 ✓ |
+| ex5 | `… multi_output / tuple_output / multi_input` | 分别输出 5,50,500 / abc,10 / 整数+字符串 ✓ |
+| ex6 | `./tutorial/ex6_graphviz/ex6_graphviz` | 生成 ex6_graph.dot，节点/边描述正确 ✓ |
+
+## 兼容性与注意事项
+
+- 全部改动在 tm_examples 仓库，tm_infra/tm_basic/tm_transport 无改动。
+- 术语译名遵循 `tm_kit_reference/GLOSSARY.md`（on-order facility = 按单设施）。
+- 示例用最小 Env（`CheckTimeComponent<false>` + `TrivialExitControlComponent` + `TimeComponentEnhancedWithSpdLogging<real_time_clock::ClockComponent, false>`），无网络组件；ex2 加 `IntIDComponent<uint32_t>` 提供 Key 生成。
+- 实时示例用 `terminationController(TerminateAfterDuration{…})` 保证确定性退出；回测示例靠 `FlagExitControlComponent` + final 标记自然结束。
+- 培训页的 Artifact 发布被环境阻止（当前会话走 `ANTHROPIC_AUTH_TOKEN`，需 claude.ai 登录），仓库文件不受影响、可本地打开。
+
+## 相关文档
+
+- 框架概念参考：`tm_kit_reference/tm_infra/00-overview.md`、`05-app-runner.md`、`QUICK_START.md`
+- 后续（push 后）：同步 `tm_kit_reference`（QUICK_START 后挂入门教程链接、登记术语、重跑 `tools/gen_agent_index.py`）
