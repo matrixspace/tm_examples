@@ -1,0 +1,6 @@
+subdir('ex1_hello_pipeline')
+subdir('ex2_on_order_facility')
+subdir('ex3_connection_styles')
+subdir('ex4_two_modes')
+subdir('ex5_multi_io')
+subdir('ex6_graphviz')

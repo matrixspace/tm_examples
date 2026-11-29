@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TM Kit 数据流入门</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 设计方向：数据像液体一样在"管道"里流动。
+   - 颜色：冷调纸底 + 墨色文字；信号青 teal 表示"数据流动/重点"；四种节点各配一色（绿=导入、蓝=动作、铜=导出、品红=按单设施）。
+   - 字体：Space Grotesk（标题）+ Inter（正文）+ JetBrains Mono（代码/数据）。
+   - 布局：单栏阅读流，顶部粘性导航，3D 图作主视觉，2D SVG 讲机制。 */
+:root {
+  --bg: #F5F7FA;
+  --bg-elev: #FFFFFF;
+  --fg: #1B2434;
+  --muted: #5C6779;
+  --border: #D9DFE8;
+  --accent: #0E7C86;
+  --accent-soft: #E3F1F2;
+  --imp: #2F8F46;
+  --act: #3A6BD8;
+  --exp: #C05621;
+  --fac: #B23A7A;
+  --code-bg: #12161F;
+  --code-fg: #E6EAF2;
+  --code-muted: #8A94A6;
+  --code-keyword: #7FB4F2;
+  --code-string: #B8D98A;
+  --code-number: #E0A36C;
+  --code-comment: #6B7486;
+  --code-type: #D9A0E0;
+  --radius: 12px;
+  --maxw: 1080px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1524;
+    --bg-elev: #16202F;
+    --fg: #E7EDF7;
+    --muted: #9AA6BA;
+    --border: #2A3648;
+    --accent: #4FC3D1;
+    --accent-soft: #123238;
+    --imp: #6FBF7F;
+    --act: #8FB0F2;
+    --exp: #E0904C;
+    --fac: #D98AB5;
+    --code-bg: #0B0F17;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1524;
+  --bg-elev: #16202F;
+  --fg: #E7EDF7;
+  --muted: #9AA6BA;
+  --border: #2A3648;
+  --accent: #4FC3D1;
+  --accent-soft: #123238;
+  --imp: #6FBF7F;
+  --act: #8FB0F2;
+  --exp: #E0904C;
+  --fac: #D98AB5;
+  --code-bg: #0B0F17;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main, .page { max-width: var(--maxw); margin: 0 auto; }
+h1,h2,h3,h4 { font-family: 'Space Grotesk','PingFang SC','Microsoft YaHei',sans-serif; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); font-weight: 700; margin: 0 0 .35em; letter-spacing: -.01em; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 600; margin: 0 0 .5em; letter-spacing: -.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .4em; }
+p { margin: 0 0 1em; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: 'JetBrains Mono','SFMono-Regular',Consolas,'PingFang SC',monospace; }
+code { font-size: .88em; }
+:not(pre) > code { background: var(--accent-soft); color: var(--accent); padding: .1em .35em; border-radius: 5px; }
+pre { margin: 0; overflow-x: auto; }
+pre code { background: none; color: var(--code-fg); padding: 0; }
+[hidden] { display: none !important; }
+img { max-width: 100%; }
+/* 顶部粘性导航 */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner { max-width: var(--maxw); margin: 0 auto; display: flex; align-items: center; gap: 1rem; padding: .7rem 0; flex-wrap: wrap; }
+.topbar .brand { font-family: 'Space Grotesk',sans-serif; font-weight: 700; letter-spacing: -.01em; color: var(--fg); }
+.topbar nav { display: flex; gap: .3rem; flex-wrap: wrap; }
+.topbar nav a { color: var(--muted); padding: .3rem .6rem; border-radius: 8px; font-size: .9rem; }
+.topbar nav a:hover { color: var(--fg); background: var(--accent-soft); text-decoration: none; }
+/* hero */
+.hero { padding: 2rem 0 1.5rem; }
+.hero .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; color: var(--accent); font-weight: 600; margin-bottom: .6rem; }
+.hero p.lead { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); max-width: 62ch; }
+/* 3D 容器 */
+.graph3d-wrap { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: radial-gradient(1200px 500px at 50% -10%, var(--accent-soft), transparent 60%); }
+#graph3d { width: 100%; height: 420px; cursor: grab; }
+#graph3d:active { cursor: grabbing; }
+.graph3d-hint { position: absolute; bottom: .7rem; left: .9rem; font-size: .78rem; color: var(--muted); pointer-events: none; }
+/* 图例 */
+.legend { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin: .7rem 0 0; font-size: .85rem; color: var(--muted); }
+.legend .item { display: inline-flex; align-items: center; gap: .4rem; }
+.legend .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; }
+/* 章节 */
+section { padding: 2.2rem 0; border-top: 1px solid var(--border); }
+section .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .76rem; color: var(--muted); font-weight: 600; margin-bottom: .4rem; }
+/* 卡片 */
+.card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+.grid { display: grid; gap: 1rem; }
+.grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.grid > * { min-width: 0; }
+@media (max-width: 820px) { .grid.cols-3, .grid.cols-2, .grid.cols-4 { grid-template-columns: 1fr; } }
+/* 范式卡片 */
+.paradigm { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.paradigm:hover { border-color: var(--accent); }
+.paradigm.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.paradigm .pname { font-weight: 600; display: flex; align-items: center; gap: .5rem; }
+.paradigm .analogy { color: var(--muted); font-size: .92rem; margin-top: .4rem; min-height: 3.2em; }
+/* 节点类型块 */
+.nodecard { border-top: 3px solid var(--c, var(--accent)); }
+.nodecard .nodename { font-weight: 600; }
+.nodecard .dirs { color: var(--muted); font-size: .88rem; }
+.pill { display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: .78rem; font-weight: 600; border: 1px solid; }
+.pill.green { color: var(--imp); border-color: var(--imp); }
+.pill.blue { color: var(--act); border-color: var(--act); }
+.pill.copper { color: var(--exp); border-color: var(--exp); }
+.pill.magenta { color: var(--fac); border-color: var(--fac); }
+/* 表格 */
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+.table-wrap table { min-width: 560px; }
+.table-wrap th, .table-wrap td { padding: .7rem .9rem; }
+/* 代码块 */
+.codeblock { background: var(--code-bg); border-radius: var(--radius); padding: 1rem 1.1rem; margin: 1rem 0; overflow: hidden; }
+.codeblock pre { font-size: .82rem; line-height: 1.6; }
+details.codeblock > summary { color: var(--code-muted); cursor: pointer; font-family: 'JetBrains Mono',monospace; font-size: .8rem; list-style: none; }
+details.codeblock > summary::before { content: "▸ "; }
+details.codeblock[open] > summary::before { content: "▾ "; }
+/* 切换 tab */
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tabs button { border: 0; background: var(--bg-elev); color: var(--muted); padding: .5rem 1rem; cursor: pointer; font-size: .9rem; font-family: inherit; }
+.tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* 强调块 */
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .9rem 1.1rem; border-radius: 0 var(--radius) var(--radius) 0; margin: 1rem 0; }
+.callout p:last-child { margin-bottom: 0; }
+/* 示例条目 */
+.example { display: flex; gap: 1rem; align-items: flex-start; }
+.example .num { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--accent); flex: none; width: 2.2rem; }
+.example .body { flex: 1; min-width: 0; }
+.cmd { background: var(--code-bg); color: var(--code-fg); border-radius: 8px; padding: .35rem .7rem; font-size: .8rem; font-family: 'JetBrains Mono',monospace; display: inline-block; overflow-x: auto; max-width: 100%; }
+/* SVG 图 */
+figure { margin: 1rem 0; }
+figure svg { width: 100%; height: auto; display: block; }
+figcaption { font-size: .85rem; color: var(--muted); margin-top: .5rem; }
+/* footer */
+footer { border-top: 1px solid var(--border); padding: 1.8rem 0 3rem; color: var(--muted); font-size: .88rem; }
+/* 动画 */
+@keyframes dashflow { to { stroke-dashoffset: -24; } }
+.flowline { stroke-dasharray: 6 6; animation: dashflow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .flowline, #graph3d { animation: none !important; }
+  .flowline { stroke-dasharray: none; }
+}
+/* hljs token 颜色（内联主题，适配深浅色） */
+.hljs-keyword { color: var(--code-keyword); }
+.hljs-string { color: var(--code-string); }
+.hljs-number { color: var(--code-number); }
+.hljs-comment { color: var(--code-comment); font-style: italic; }
+.hljs-type { color: var(--code-type); }
+.hljs-title { color: var(--code-fg); }
+.hljs-built_in, .hljs-meta { color: var(--code-type); }
+.hljs-preprocessor { color: var(--code-keyword); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">TM Kit 数据流入门</span>
+    <nav>
+      <a href="#paradigms">编程范式</a>
+      <a href="#concepts">核心概念</a>
+      <a href="#nodes">节点类型</a>
+      <a href="#connections">图连接</a>
+      <a href="#modes">运行模式</a>
+      <a href="#examples">示例</a>
+    </nav>
+  </div>
+</div>
+
+<div class="page">
+<header class="hero">
+  <div class="kicker">TM Kit 框架 · tm_infra · 数据流图</div>
+  <h1>把程序看成一张数据流图</h1>
+  <p class="lead">TM Kit 用「节点 + 边」来组织程序：数据从导入节点流入，经动作节点变换，从导出节点流出。这份培训面向刚开始接触框架的开发者——不需要 C++ 背景，也不用先啃代码。先建立心智模型，再回到配套示例。</p>
+  <div class="graph3d-wrap">
+    <div id="graph3d"></div>
+    <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子沿边流动</div>
+  </div>
+  <div class="legend">
+    <span class="item"><span class="dot" style="background:var(--imp)"></span>importer 导入节点（只出不进）</span>
+    <span class="item"><span class="dot" style="background:var(--act)"></span>action 动作节点（进 + 出）</span>
+    <span class="item"><span class="dot" style="background:var(--exp)"></span>exporter 导出节点（只进不出）</span>
+    <span class="item"><span class="dot" style="background:var(--fac)"></span>on-order facility 按单设施</span>
+    <span class="item"><span class="dot" style="background:var(--accent)"></span>流动的数据</span>
+  </div>
+</header>
+
+<main>
+<section id="paradigms">
+  <div class="eyebrow">第 1 步 · 铺垫</div>
+  <h2>先认识几种编程范式</h2>
+  <p>「范式」就是组织程序的一套思路。同一个问题，可以用完全不同的范式来解。理解 TM Kit 之前，先看它站在哪几家的肩膀上——点选每张卡片看一句话解释和类比。</p>
+  <div class="grid cols-4" id="paradigmGrid">
+    <div class="card paradigm" data-p="imperative">
+      <div class="pname">命令式 imperative</div>
+      <div class="analogy">一条条命令按顺序执行，告诉机器「怎么做」。</div>
+    </div>
+    <div class="card paradigm" data-p="oop">
+      <div class="pname">面向对象 OOP</div>
+      <div class="analogy">把数据和行为打包成对象，对象之间互相发消息。</div>
+    </div>
+    <div class="card paradigm" data-p="functional">
+      <div class="pname">函数式 functional</div>
+      <div class="analogy">把计算看成函数套函数；输入进、输出出，尽量不改变外部状态。</div>
+    </div>
+    <div class="card paradigm" data-p="declarative">
+      <div class="pname">声明式 declarative</div>
+      <div class="analogy">只描述「要什么」，不写「怎么一步步做」。</div>
+    </div>
+    <div class="card paradigm" data-p="reactive">
+      <div class="pname">响应式 reactive</div>
+      <div class="analogy">像电子表格：上游单元格一变，下游自动跟着更新。</div>
+    </div>
+    <div class="card paradigm" data-p="dataflow">
+      <div class="pname">数据流 dataflow</div>
+      <div class="analogy">像流水线/电路：数据沿「管道」在节点之间流动。</div>
+    </div>
+  </div>
+  <div class="callout">
+    <p><strong>TM Kit 的核心思想，是「数据流」+「函数式」。</strong>它把程序表达成一张图：节点是处理数据的「工位」（大多是纯变换：同样的输入得到同样的输出），边是数据流动的「管道」。这套抽象最大的红利是——<strong>同一份业务逻辑，既能实时跑，也能用历史数据回测，一个字都不用改</strong>。这也是后文「运行模式」要讲的事。</p>
+  </div>
+</section>
+
+<section id="concepts">
+  <div class="eyebrow">第 2 步 · 心智模型</div>
+  <h2>图 = 节点 + 边</h2>
+  <p>把程序想成一张「有向图」。圆圈是<strong>节点</strong>，箭头是<strong>边</strong>，数据沿着边的方向从一个节点流到下一个节点。节点只有三类，按「进/出」的方向区分：</p>
+  <div class="grid cols-3">
+    <div class="card nodecard" style="--c:var(--imp)">
+      <div class="nodename">importer（导入节点）</div>
+      <div class="dirs">上游：无 &nbsp;·&nbsp; 下游：有</div>
+      <p style="margin:.6rem 0 0">只产出数据。把图外世界的数据「引入」图中——读网卡、读文件、定时器触发。</p>
+    </div>
+    <div class="card nodecard" style="--c:var(--act)">
+      <div class="nodename">action（动作节点）</div>
+      <div class="dirs">上游：有 &nbsp;·&nbsp; 下游：有</div>
+      <p style="margin:.6rem 0 0">有进有出。把输入变换成输出，是图里的「加工工位」。</p>
+    </div>
+    <div class="card nodecard" style="--c:var(--exp)">
+      <div class="nodename">exporter（导出节点）</div>
+      <div class="dirs">上游：有 &nbsp;·&nbsp; 下游：无</div>
+      <p style="margin:.6rem 0 0">只消费数据。把数据「送出」图外——打印、写文件、发网络请求等副作用。</p>
+    </div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 720 200" role="img" aria-label="最小数据流：导入节点产生数据，动作节点翻倍，导出节点打印">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+        </marker>
+      </defs>
+      <ellipse cx="120" cy="100" rx="82" ry="44" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
+      <text x="120" y="96" text-anchor="middle" font-size="15" fill="currentColor" font-weight="600">importer</text>
+      <text x="120" y="116" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">numbers</text>
+      <rect x="288" y="60" width="150" height="80" rx="14" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="363" y="96" text-anchor="middle" font-size="15" fill="currentColor" font-weight="600">action</text>
+      <text x="363" y="116" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">doubleIt（×2）</text>
+      <rect x="556" y="60" width="130" height="80" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+      <text x="621" y="96" text-anchor="middle" font-size="15" fill="currentColor" font-weight="600">exporter</text>
+      <text x="621" y="116" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">print</text>
+      <line class="flowline" x1="202" y1="100" x2="288" y2="100" stroke="currentColor" stroke-width="2" marker-end="url(#arr)"></line>
+      <line class="flowline" x1="438" y1="100" x2="556" y2="100" stroke="currentColor" stroke-width="2" marker-end="url(#arr)"></line>
+      <circle cx="240" cy="100" r="7" fill="var(--accent)">
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M202,100 L288,100"></animateMotion>
+      </circle>
+      <circle cx="490" cy="100" r="7" fill="var(--accent)">
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M438,100 L556,100"></animateMotion>
+      </circle>
+    </svg>
+    <figcaption>最小流水线：importer 每隔一会儿产出一个数，action 把它翻倍，exporter 打印出来。数据包（青色圆点）沿边流动。</figcaption>
+  </figure>
+</section>
+
+<section id="nodes">
+  <div class="eyebrow">第 3 步 · 节点细节</div>
+  <h2>多进多出，以及「按单设施」</h2>
+
+  <h3>多个输入 / 多个输出怎么建模</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>情形</th><th>建模方式</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td>一个节点有多个输入</td><td><code>std::variant&lt;…&gt;</code></td><td>几路输入在<strong>不同时刻</strong>各自到达，任何一次处理只面对其中一路。</td></tr>
+        <tr><td>一个节点有多个输出</td><td><code>std::tuple&lt;…&gt;</code> 或结构体</td><td>几路输出通常是<strong>同时</strong>产生的。</td></tr>
+        <tr><td>同类型的多个输出</td><td><code>std::vector&lt;T&gt;</code>（用 multi 系列 lift）</td><td>下游会<strong>逐条</strong>收到，而不是一次性收一整包。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:1.6rem">on-order facility（按单设施）—— 带标签的「下单 → 响应」</h3>
+  <p>普通流水线里数据单向流动。但有时你要「问一个问题、拿到对应的回答」，且多个请求同时在途，需要能区分哪个回答对应哪个请求。按单设施就是干这件事的：它接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。</p>
+  <div class="grid cols-4">
+    <div class="card"><span class="pill magenta">on-order facility</span><p style="margin:.6rem 0 0;font-size:.9rem">纯设施：收带 Key 的订单，按单产出同 Key 响应。</p></div>
+    <div class="card"><span class="pill magenta">local</span><p style="margin:.6rem 0 0;font-size:.9rem">facility + exporter 的捆绑，额外接收辅助输入。</p></div>
+    <div class="card"><span class="pill magenta">带外部效应</span><p style="margin:.6rem 0 0;font-size:.9rem">facility + importer 的捆绑，从图外接收输入。</p></div>
+    <div class="card"><span class="pill magenta">VIE</span><p style="margin:.6rem 0 0;font-size:.9rem">facility + importer + exporter 三合一。</p></div>
+  </div>
+  <div class="callout">
+    <p><strong>facility 的特别之处：它允许图中成环。</strong>普通 action 组成的环会被拒绝，但只要环里至少有一个 on-order facility，环就是合法的——这正是「订单 → 处理 → 再下单」这类反馈回路所需要的。facility 用一套与 action 不同的连接语法接入图。</p>
+  </div>
+
+  <details class="codeblock">
+    <summary>按单设施最小示意（ex2）</summary>
+    <pre><code class="language-cpp">// 把普通函数（订单 → 结果）提升成按单设施
+auto facility = M::liftPureOnOrderFacility&lt;int&gt;(
+    [](int order) { return order * order; });   // 订单的平方作为结果
+
+// 图：orders（下单）→ facility（按单处理）→ print（打印响应）
+// {"orders", "facility", "print"}  —— 三段式边，中间穿过 facility</code></pre>
+  </details>
+</section>
+
+<section id="connections">
+  <div class="eyebrow">第 4 步 · 组图</div>
+  <h2>两种方式把节点连成图</h2>
+  <p>节点造出来之后，要注册进 <code>AppRunner</code> 并连上边。连接的一端叫 <code>Source</code>（数据源头），另一端叫 <code>Sink</code>（数据去向）。同一个图，可以「命令式」一步步接，也可以「声明式」一次性画出——结果完全等价。点击切换看两种写法：</p>
+
+  <div class="tabs" role="tablist">
+    <button id="tab-imperative" class="active" role="tab">命令式 imperative</button>
+    <button id="tab-declarative" role="tab">声明式 declarative</button>
+  </div>
+  <div class="codeblock" id="panel-imperative">
+    <pre><code class="language-cpp">// 命令式：像接线一样一步步来
+auto importer = M::constFirstPushImporter&lt;int&gt;(42);   // 推送一个常量
+auto doubleIt = M::liftPure&lt;int&gt;([](int x) { return x * 2; });
+auto printer  = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { /* 打印 */ });
+
+// importItem 得到源头，execute 接上动作得到新源头，exporterAsSink 得到去向
+auto src = r.execute("doubleIt", doubleIt, r.importItem("numbers", importer));
+r.connect(std::move(src), r.exporterAsSink("print", printer));</code></pre>
+  </div>
+  <div class="codeblock" id="panel-declarative" hidden>
+    <pre><code class="language-cpp">// 声明式：一次性列出 { 节点集合, 边集合 }
+infra::DeclarativeGraph&lt;R&gt;("", {
+    {"numbers", importer}       // 节点
+    , {"doubleIt", doubleIt}    // 节点
+    , {"print", printer}        // 节点
+    , {"numbers", "doubleIt"}   // 边：numbers → doubleIt
+    , {"doubleIt", "print"}     // 边：doubleIt → print
+})(r);</code></pre>
+  </div>
+
+  <h3>连完之后：校验、出图、启动</h3>
+  <ul>
+    <li><strong>类型安全</strong>：连错类型（比如把 <code>int</code> 接到只收 <code>string</code> 的节点），<strong>编译期</strong>就报错——C++ 的类型系统在帮你看图。</li>
+    <li><strong><code>finalize()</code></strong>：校验图（每个输入是否都连上了、有没有非法环），然后启动图。</li>
+    <li><strong>Graphviz 出图</strong>：<code>r.writeGraphVizDescription(stream, "图名")</code> 输出 DOT 文本，渲染成图片直观看到节点和边（示例 ex6）。</li>
+  </ul>
+</section>
+
+<section id="modes">
+  <div class="eyebrow">第 5 步 · 怎么跑</div>
+  <h2>两种运行模式：实时 vs 回测</h2>
+  <p>选哪种模式，只问一个问题：<strong>时间从哪来？</strong>时间来自挂钟，就是实时；时间来自数据自带的时间戳，就是回测。业务图本身一个字都不用改。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>实时 <code>RealTimeApp</code></th><th>回测 <code>TopDownSinglePassIterationApp</code></th></tr></thead>
+      <tbody>
+        <tr><td><strong>时间来源</strong></td><td>挂钟（真实时间）</td><td>数据自带的时间戳（历史数据）</td></tr>
+        <tr><td><strong>线程</strong></td><td>多线程，图在后台持续跑</td><td>单线程，把整段历史数据跑一遍</td></tr>
+        <tr><td><strong>finalize()</strong></td><td>启动后<strong>立即返回</strong>，要用 <code>terminationController</code> 阻塞 main</td><td>跑完整遍<strong>才返回</strong>，不需要阻塞</td></tr>
+        <tr><td><strong>数据结束</strong></td><td>靠停止/超时结束</td><td>靠数据的 final 标记自然结束</td></tr>
+        <tr><td><strong>典型用途</strong></td><td>上线运行</td><td>回测、验证</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <p><strong>这套设计的价值：写完一次业务逻辑，实时上线、回测验证共用同一份图。</strong>唯一的差别是环境里的时钟组件，以及数据源的时间窗口——实时用「现在」，回测用一段固定的历史时间。示例 ex4 完整演示了这一点。</p>
+  </div>
+</section>
+
+<section id="examples">
+  <div class="eyebrow">配套示例</div>
+  <h2>6 个示例，从 hello world 到双模</h2>
+  <p>示例都在 <code>tm_examples/tutorial/</code> 下，每个是单文件、带中文注释。构建方式见仓库 <code>build-common/build.sh</code>；以 release 为例，进到 <code>tm_examples</code> 后只编译这几个目标：</p>
+  <p class="cmd">ninja -C builddir_release -j4 tutorial/ex1_hello_pipeline/ex1_hello_pipeline …（其余目标同理）</p>
+
+  <div class="grid" style="margin-top:1.2rem">
+    <div class="card example">
+      <div class="num">1</div>
+      <div class="body">
+        <h3>hello 流水线 · ex1_hello_pipeline</h3>
+        <p>最小数据流：importer → action（×2）→ exporter。认识三类核心节点。</p>
+        <p class="cmd">./tutorial/ex1_hello_pipeline/ex1_hello_pipeline</p>
+      </div>
+    </div>
+    <div class="card example">
+      <div class="num">2</div>
+      <div class="body">
+        <h3>按单设施 · ex2_on_order_facility</h3>
+        <p>带标签的「下单 → 响应」，展示 on-order facility 与 Key/KeyedData。</p>
+        <p class="cmd">./tutorial/ex2_on_order_facility/ex2_on_order_facility</p>
+      </div>
+    </div>
+    <div class="card example">
+      <div class="num">3</div>
+      <div class="body">
+        <h3>两种连接写法 · ex3_connection_styles</h3>
+        <p>同一个图，命令式与声明式各写一遍，证明等价。</p>
+        <p class="cmd">./tutorial/ex3_connection_styles/ex3_connection_styles declarative</p>
+      </div>
+    </div>
+    <div class="card example">
+      <div class="num">4</div>
+      <div class="body">
+        <h3>实时 vs 回测 · ex4_two_modes</h3>
+        <p>同一份模板化业务图，分别用 RealTimeApp 和 TopDownSinglePassIterationApp 跑。</p>
+        <p class="cmd">./tutorial/ex4_two_modes/ex4_two_modes top_down</p>
+      </div>
+    </div>
+    <div class="card example">
+      <div class="num">5</div>
+      <div class="body">
+        <h3>多输入多输出 · ex5_multi_io</h3>
+        <p>多输入用 variant、多输出用 tuple / vector 的三种演示。</p>
+        <p class="cmd">./tutorial/ex5_multi_io/ex5_multi_io multi_input</p>
+      </div>
+    </div>
+    <div class="card example">
+      <div class="num">6</div>
+      <div class="body">
+        <h3>Graphviz 出图 · ex6_graphviz</h3>
+        <p>把图输出成 DOT 文本，用 dot 工具渲染成图片。</p>
+        <p class="cmd">./tutorial/ex6_graphviz/ex6_graphviz &amp;&amp; dot -Tpng ex6_graph.dot -o ex6_graph.png</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>术语译名遵循 tm_kit_reference 的 <code>GLOSSARY.md</code>：importer=导入节点、exporter=导出节点、action=动作节点、on-order facility=按单设施。想继续深入，可读 tm_kit_reference 的 <code>QUICK_START.md</code> 与 <code>tm_infra/00-overview.md</code>。</p>
+</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+// 代码高亮
+document.querySelectorAll('pre code.language-cpp').forEach(function(el){ hljs.highlightElement(el); });
+
+// 范式卡片交互（点击高亮 + 展开类比）
+var paradigmGrid = document.getElementById('paradigmGrid');
+if (paradigmGrid) {
+  paradigmGrid.addEventListener('click', function(e){
+    var card = e.target.closest('.paradigm');
+    if (!card) return;
+    paradigmGrid.querySelectorAll('.paradigm').forEach(function(c){ c.classList.remove('active'); });
+    card.classList.add('active');
+  });
+  paradigmGrid.querySelector('.paradigm[data-p="dataflow"]').classList.add('active');
+}
+
+// 连接方式切换
+var tabImperative = document.getElementById('tab-imperative');
+var tabDeclarative = document.getElementById('tab-declarative');
+var panelImperative = document.getElementById('panel-imperative');
+var panelDeclarative = document.getElementById('panel-declarative');
+function setTab(which){
+  var imp = (which === 'imperative');
+  tabImperative.classList.toggle('active', imp);
+  tabDeclarative.classList.toggle('active', !imp);
+  panelImperative.hidden = !imp;
+  panelDeclarative.hidden = imp;
+}
+if (tabImperative) { tabImperative.addEventListener('click', function(){ setTab('imperative'); }); }
+if (tabDeclarative) { tabDeclarative.addEventListener('click', function(){ setTab('declarative'); }); }
+</script>
+<script>
+// 3D 数据流图（three.js）
+(function(){
+  var container = document.getElementById('graph3d');
+  if (!window.THREE || !container) return;
+  var W = container.clientWidth || 720;
+  var H = 420;
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 100);
+  camera.position.set(6.5, 4.2, 9.5);
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  container.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  var dir = new THREE.DirectionalLight(0xffffff, 0.7);
+  dir.position.set(6, 9, 6);
+  scene.add(dir);
+
+  // 整张图放进一个 group，方便拖动旋转
+  var world = new THREE.Group();
+  scene.add(world);
+
+  var nodeColors = { imp: 0x2F8F46, act: 0x3A6BD8, exp: 0xC05621, fac: 0xB23A7A };
+  var nodes = [
+    { name: 'importer', type: 'imp', pos: [-5, 0, 0] },
+    { name: 'action',    type: 'act', pos: [ 0, 0, 0] },
+    { name: 'facility',  type: 'fac', pos: [ 0, 2.4, -0.4] },
+    { name: 'exporter',  type: 'exp', pos: [ 5, 0, 0] }
+  ];
+  var nodeMeshes = nodes.map(function(n){
+    var geo;
+    if (n.type === 'imp') geo = new THREE.SphereGeometry(0.6, 32, 32);
+    else if (n.type === 'fac') geo = new THREE.ConeGeometry(0.55, 1.1, 5);
+    else geo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+    var mat = new THREE.MeshStandardMaterial({ color: nodeColors[n.type], roughness: 0.35, metalness: 0.15 });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(n.pos[0], n.pos[1], n.pos[2]);
+    world.add(mesh);
+    return mesh;
+  });
+
+  // 边（含一条回路：action → facility → action）
+  var edges = [[0,1],[1,3],[1,2],[2,1]];
+  var edgeColor = 0x8A94A6;
+  edges.forEach(function(e){
+    var a = new THREE.Vector3(nodes[e[0]].pos[0], nodes[e[0]].pos[1], nodes[e[0]].pos[2]);
+    var b = new THREE.Vector3(nodes[e[1]].pos[0], nodes[e[1]].pos[1], nodes[e[1]].pos[2]);
+    var g = new THREE.BufferGeometry().setFromPoints([a, b]);
+    world.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.6 })));
+  });
+
+  // 沿边流动的粒子
+  var particles = [];
+  edges.forEach(function(e){
+    for (var k = 0; k < 3; k++) {
+      var sp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x0E7C86 })
+      );
+      sp.userData = {
+        a: new THREE.Vector3(nodes[e[0]].pos[0], nodes[e[0]].pos[1], nodes[e[0]].pos[2]),
+        b: new THREE.Vector3(nodes[e[1]].pos[0], nodes[e[1]].pos[1], nodes[e[1]].pos[2]),
+        t: k / 3 + Math.random() * 0.15
+      };
+      world.add(sp);
+      particles.push(sp);
+    }
+  });
+
+  // 手动轨道控制：拖动旋转、滚轮缩放
+  var dragging = false, lastX = 0, lastY = 0;
+  var rotX = 0.28, rotY = 0, dist = 13;
+  function applyCamera(){
+    camera.position.set(
+      Math.sin(rotY) * Math.cos(rotX) * dist,
+      Math.sin(rotX) * dist,
+      Math.cos(rotY) * Math.cos(rotX) * dist
+    );
+    camera.lookAt(0, 0.4, 0);
+  }
+  applyCamera();
+  var el = renderer.domElement;
+  el.addEventListener('pointerdown', function(e){ dragging = true; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    rotY += (e.clientX - lastX) * 0.008;
+    rotX = Math.max(-1.3, Math.min(1.3, rotX + (e.clientY - lastY) * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+    applyCamera();
+  });
+  el.addEventListener('pointerup', function(){ dragging = false; });
+  el.addEventListener('wheel', function(e){
+    e.preventDefault();
+    dist = Math.max(6, Math.min(22, dist + e.deltaY * 0.01));
+    applyCamera();
+  }, { passive: false });
+
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animate(){
+    requestAnimationFrame(animate);
+    if (!dragging && !reduceMotion) {
+      rotY += 0.0022;
+      applyCamera();
+    }
+    if (!reduceMotion) {
+      particles.forEach(function(p){
+        var u = p.userData;
+        u.t += 0.004; if (u.t > 1) u.t -= 1;
+        p.position.lerpVectors(u.a, u.b, u.t);
+      });
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', function(){
+    var w = container.clientWidth;
+    if (!w) return;
+    camera.aspect = w / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, H);
+  });
+})();
+</script>
+</body>
+</html>

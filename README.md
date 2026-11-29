@@ -4,4 +4,6 @@ This package provides some examples that use tm_infra, tm_basic and tm_transport
 
 The third-party software requirements (in addition to those required by tm_infra, tm_basic and tm_transport) by the example programs are usually listed under meson.build file in each program's source directory.
 
+For a beginner-oriented introduction to the tm_infra data-flow graph (node types, graph connections, realtime vs single-pass modes), see [tutorial/](tutorial/) — it contains a single-page interactive training page (`tutorial/index.html`) plus six small, self-contained example programs.
+
 Windows note: linenoise-ng (https://github.com/arangodb/linenoise-ng), which is required under transaction_redundancy_test, poses a special problem for meson build because meson by default builds everything in "/MD" or "/MDd" mode, but linenoise-ng by default (either using the Visual Studio solution files provided under the source package, or through vcpkg) will use "/MT" or "/MTd" mode, and this will cause linking problems. The solution to this is to build linenoise-ng from source, but modify its CMakeLists.txt to use /MD or /MDd instead. This will cause the build to fail on its test executable, but at that point the library has already been successfully built. 
