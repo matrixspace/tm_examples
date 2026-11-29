@@ -31,6 +31,7 @@
   - 后续修订（用户要求）：节点章节为四种节点各配一张 2D 示意图，直观展示其在图中的形态与进/出方向——importer（椭圆、只出不进）、exporter（矩形、只进不出）、action（圆角矩形、进+出）、on-order facility（六边形、订单 Key 流入/响应 KeyedData 流出 + 虚线环示意「允许成环」），节点形状/箭头颜色沿用语义色，箭头用 currentColor 适配深浅主题。
   - 后续修订（用户要求）：在图连接之后新增「综合示例（贯穿回顾）」章节——新建 `ex7_all_nodes` 示例（一个图依次用 importer→action→action→facility→exporter，造节点/register/execute/placeOrderWithFacility 全流程），页面配一张 5 节点 2D 流程图 + 节点类型/作用/数据进出的对照表 + 核心代码 + 回顾要点；导航、示例指南、README 同步更新为 7 个示例。
   - 后续修订（用户要求）：把 action 的几种 lift 拆开单独讲解、各配 2D 图——liftPure（实线出边，必产出 1 个）、liftMaybe（虚线出边，可能不产出）、liftMulti（一次扇出多条边，产出多个）、输出 std::variant（dispatchTupleAction，tuple→variant 按类型分到两分支）；kleisli / enhancedMaybe 作一句补充说明。
+  - 后续修订（用户要求）：综合示例章节补两样——① 像 ex1 那样内联 ex7_all_nodes 的完整源码（`<details>` 折叠）；② 新增 ex7 专用 3D 数据流动画（第二个 three.js 场景 `graph3d-ex7`），5 节点一字排开，每条边上的数据粒子用 CanvasTexture 文字贴图显示真实数值（n → 2n → 订单 2n → 结果 (2n)²，示例值 0/1/2 与对应 0/2/4/16）。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
