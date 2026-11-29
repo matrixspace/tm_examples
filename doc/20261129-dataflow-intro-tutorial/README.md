@@ -34,6 +34,7 @@
   - 后续修订（用户要求）：综合示例章节补两样——① 像 ex1 那样内联 ex7_all_nodes 的完整源码（`<details>` 折叠）；② 新增 ex7 专用 3D 数据流动画（第二个 three.js 场景 `graph3d-ex7`），5 节点一字排开，每条边上的数据粒子用 CanvasTexture 文字贴图显示真实数值（n → 2n → 订单 2n → 结果 (2n)²，示例值 0/1/2 与对应 0/2/4/16）。
   - 后续修订（用户要求）：两个 3D 场景默认不自动旋转（只保留拖动旋转/滚轮缩放）。
   - 后续修订（用户要求）：3D 节点改用更有趣的造型（用 three.js 图元拼装）——importer 用「寒冰射手」（绿头 + 冰蓝炮管 + 豌豆，朝下游 +X 射击）、action 用会绕 Y 轴转动的「齿轮」、facility 用「售货机」（投订单→出商品）、exporter 用「打印机」（出纸）；两个场景共用同一 `makeNode` 逻辑（各自内联），action 齿轮在 animate 里旋转。
+  - 后续修订（用户纠错）：修正运行模式章节对 RealTimeApp 的错误描述——RealTimeApp 的 `PossiblyMultiThreaded=true` 只表示「允许并发」（节点加锁），框架本身不创建线程；是否多线程、数据如何产生完全取决于 importer 的 `start()` 实现（可线程循环 publish / 事件回调 / 同步推送后返回）。同步修正了对比表「线程」「数据怎么推」两行，以及「App 类型」卡片、ex1 代码注释、App 类型段里「实时多线程」的表述。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。

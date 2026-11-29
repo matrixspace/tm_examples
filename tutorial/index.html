@@ -248,7 +248,7 @@ li { margin-bottom: .3rem; }
 
   <div class="grid cols-4">
     <div class="card"><h4 style="margin-top:0">① Environment</h4><p style="font-size:.9rem">环境：一组「组件」的混合，承载时钟、日志、退出控制等能力。</p></div>
-    <div class="card"><h4 style="margin-top:0">② App 类型</h4><p style="font-size:.9rem">决定图的执行语义：实时多线程，或单线程回测。</p></div>
+    <div class="card"><h4 style="margin-top:0">② App 类型</h4><p style="font-size:.9rem">决定图的执行语义：实时（可并发），或单线程回测。</p></div>
     <div class="card"><h4 style="margin-top:0">③ AppRunner</h4><p style="font-size:.9rem">组图中枢：注册节点、连边、校验、启动。</p></div>
     <div class="card"><h4 style="margin-top:0">④ 节点 + 图</h4><p style="font-size:.9rem">importer/action/exporter 三个节点，用边连起来。</p></div>
   </div>
@@ -263,7 +263,7 @@ using Env = infra::Environment&lt;
         basic::real_time_clock::ClockComponent, false // 时钟 + 日志（false=打印到控制台）
     &gt;
 &gt;;
-// —— ② App 类型：实时模式，多线程、挂钟时间 ——
+// —— ② App 类型：实时模式，挂钟时间 ——
 using M = infra::RealTimeApp&lt;Env&gt;;
 using R = infra::AppRunner&lt;M&gt;;   // ③ AppRunner：组图中枢
 
@@ -325,7 +325,7 @@ class Environment : public virtual Components... { ... };</code></pre></div>
   <div class="callout"><p><strong>环境为何采用组件混合？</strong>因为「时间从哪来」「日志去哪」「是否需要 id」都属于<strong>运行期策略</strong>，不应写死在业务逻辑中。更换环境即可让同一份节点代码在实时与回测之间切换，这正是「运行模式」一节的核心。</p></div>
 
   <h3>② App 类型：决定图的执行方式</h3>
-  <p><code>M</code>（本文用 <code>M</code> 指代 App 类型）是四选一的模板：<code>RealTimeApp&lt;Env&gt;</code>（实时多线程）、<code>TopDownSinglePassIterationApp&lt;Env&gt;</code>（回测单线程）、<code>SinglePassIterationApp</code>（较早的拉取式回测）、<code>BasicWithTimeApp</code>（只做类型检查不真正执行）。</p>
+  <p><code>M</code>（本文用 <code>M</code> 指代 App 类型）是四选一的模板：<code>RealTimeApp&lt;Env&gt;</code>（实时、可并发）、<code>TopDownSinglePassIterationApp&lt;Env&gt;</code>（回测单线程）、<code>SinglePassIterationApp</code>（较早的拉取式回测）、<code>BasicWithTimeApp</code>（只做类型检查不真正执行）。</p>
   <p>它只做两件事：①提供所有创建节点的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，更换 <code>M</code> 即更换执行语义。</p>
 
   <h3>③ AppRunner：组图中枢</h3>
@@ -790,12 +790,17 @@ int main() {
   <h2>两种运行模式：数据是怎么被推动的</h2>
   <p>选择哪种模式，取决于<strong>时间来源</strong>：时间来自挂钟则为实时，时间来自数据自带的时间戳则为回测。业务图本身无需修改——差别仅在 App 类型（<code>M</code>）和环境的时钟组件。</p>
 
-  <h3>实时：RealTimeApp —— 多线程，靠线程推数据</h3>
+  <h3>实时：RealTimeApp —— 并发由 importer 决定</h3>
   <ul>
-    <li><code>RealTimeApp&lt;Env&gt;</code> 是<strong>多线程</strong>的（<code>PossiblyMultiThreaded = true</code>）。</li>
-    <li>每个 importer 拿到<strong>自己的线程</strong>：在 <code>finalize()</code> 时，框架对每个 <code>IExternalComponent</code> 调用 <code>start(env)</code>；一个 importer 的 <code>start()</code> 通常就是启动一个循环，不断 <code>publish</code> 数据。</li>
-    <li>数据沿边<strong>被「推」向下游</strong>：importer 线程调用 <code>publish</code> → 下游 action 的 handler 被调度执行（可配置为专用线程/共享线程池）→ 继续 <code>publish</code> 到更下游 → 最终到 exporter。</li>
-    <li>节点内部用 <code>std::mutex</code>（或其它同步原语）保护，多个线程并发写入也不会产生竞态。</li>
+    <li><code>RealTimeApp&lt;Env&gt;</code> 标记为 <code>PossiblyMultiThreaded = true</code>，表示框架<strong>允许</strong>并发执行（节点内部会用锁保护），但它本身<strong>不创建线程</strong>。</li>
+    <li>是否多线程、数据如何产生，<strong>完全取决于 importer 的实现</strong>。在 <code>finalize()</code> 时，框架只对每个 <code>IExternalComponent</code> 调用一次 <code>start(env)</code>；这个 <code>start()</code> 可以：
+      <ul>
+        <li>启动一个线程循环 <code>publish</code>（最常见的做法，例如 <code>uniformSimpleImporter</code>）；</li>
+        <li>基于回调/事件驱动（例如网络库在有数据到达时调用 <code>publish</code>）；</li>
+        <li>同步推送若干条数据后直接返回（例如 <code>constFirstPushImporter</code>），此时整张图实际是单线程跑完的。</li>
+      </ul>
+    </li>
+    <li>数据沿边<strong>被「推」向下游</strong>：importer 调用 <code>publish</code> → 下游 action 的 handler 被调用（默认在调用 <code>publish</code> 的那个线程上执行；也可用 <code>suggestThreaded</code> 配置为专用线程/共享线程池）→ 继续 <code>publish</code> 到更下游 → 最终到 exporter。</li>
     <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台运行。因此 main 需用 <code>terminationController(...)</code> 阻塞，否则进程立即退出。</li>
   </ul>
 
@@ -812,8 +817,8 @@ int main() {
     <thead><tr><th></th><th>实时 RealTimeApp</th><th>回测 TopDownSinglePassIterationApp</th></tr></thead>
     <tbody>
       <tr><td><strong>时间来源</strong></td><td>挂钟（真实时间）</td><td>数据自带的时间戳</td></tr>
-      <tr><td><strong>线程</strong></td><td>多线程</td><td>单线程</td></tr>
-      <tr><td><strong>数据怎么推</strong></td><td>每个 importer 一条线程，持续 publish</td><td>全部数据进时间排序的优先队列，runOneStep 逐条取最早时间执行</td></tr>
+      <tr><td><strong>线程</strong></td><td>取决于 importer（可能多线程）</td><td>单线程</td></tr>
+      <tr><td><strong>数据怎么推</strong></td><td>importer 调用 publish（线程循环 / 事件回调 / 同步推送均可）</td><td>全部数据进时间排序的优先队列，runOneStep 逐条取最早时间执行</td></tr>
       <tr><td><strong>finalize()</strong></td><td>启动后立即返回</td><td>跑完整遍才返回</td></tr>
       <tr><td><strong>结束方式</strong></td><td><code>terminationController</code>（超时/时刻/信号）</td><td>final 标记 + <code>FlagExitControlComponent</code></td></tr>
       <tr><td><strong>典型用途</strong></td><td>上线运行</td><td>回测、验证</td></tr>
@@ -821,7 +826,7 @@ int main() {
   </table></div>
 
   <h3>importer / exporter 的实现</h3>
-  <p><strong>importer</strong>（把外部数据引入图）有两种实现方式：</p>
+  <p><strong>importer</strong>（把外部数据引入图）的常见实现方式有：</p>
   <div class="codeblock"><pre><code class="language-cpp">// 方式 1：继承 AbstractImporter&lt;T&gt;，在 start() 中循环 publish
 class MySource : public M::AbstractImporter&lt;int&gt; {
 public:
