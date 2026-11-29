@@ -21,7 +21,8 @@
 
 ## 代码改动（按文件列出）
 
-- 新增 `tutorial/index.html` —— 单 HTML 培训页（含 3D 图、2D SVG、交互式切换、6 示例指南）。
+- 新增 `tutorial/index.html` —— 单 HTML 培训页（含 3D 图、交互式切换、6 示例指南）。
+  - 后续修订（用户要求加详）：新增「第一个程序」章节（逐块讲 Environment/App 类型/AppRunner/节点与图，含 Environment 必须组件表）；节点类型章节列出 AbstractImporter / AbstractExporter / AbstractOnOrderFacility 及 facility 三捆绑的具体接口定义；图连接章节列出 AppRunner 连接接口表；运行模式章节详细讲实时（多线程 push）/ 回测（单线程时间队列 push）的执行模型与 importer/exporter 实现方法。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
