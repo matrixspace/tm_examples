@@ -175,7 +175,7 @@ li { margin-bottom: .3rem; }
 <header class="hero">
   <div class="kicker">TM Kit 框架 · tm_infra · 数据流图</div>
   <h1>把程序看成一张数据流图</h1>
-  <p class="lead">TM Kit 用「节点 + 边」组织程序：数据从导入节点流入，经动作节点变换，从导出节点流出。这份培训面向刚开始接触框架的开发者——不需要 C++ 背景。先建立一个心智模型，再看一个完整的程序，最后逐个拆开节点、连接和运行模式。</p>
+  <p class="lead">TM Kit 用「节点 + 边」组织程序：数据从导入节点流入，经动作节点变换，从导出节点流出。本文依次介绍编程范式、节点类型、图连接与运行模式。</p>
   <div class="graph3d-wrap">
     <div id="graph3d"></div>
     <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子沿边流动</div>
@@ -197,14 +197,14 @@ li { margin-bottom: .3rem; }
 
 <main>
 <section id="paradigms">
-  <div class="eyebrow">第 1 步 · 铺垫</div>
+  <div class="eyebrow">概述</div>
   <h2>程序 = 数据结构 + 算法</h2>
-  <p>这是对「程序是什么」的一句经典概括。在 TM Kit 里，这句话对应得非常直接——</p>
+  <p>这是对程序结构的一句经典概括。在 TM Kit 中，这一对应关系同样成立：</p>
   <div class="grid cols-2">
     <div class="card"><h4 style="margin-top:0">数据结构 → 节点的数据定义</h4><p style="font-size:.92rem">就是<strong>节点之间交换的数据</strong>：importer 产出什么类型、action 输入什么输出什么、exporter 消费什么类型、facility 的订单和响应长什么样。它是「节点之间的数据交换协议」——连错类型，编译期就报错。</p></div>
     <div class="card"><h4 style="margin-top:0">算法 → 节点的处理逻辑</h4><p style="font-size:.92rem">就是<strong>节点内部的处理逻辑</strong>：action 怎么把输入变成输出、facility 怎么按订单给出响应。它通常写成纯函数（<code>liftPure</code>），也可以是一个自定义对象（继承 <code>AbstractAction</code> 等）。</p></div>
   </div>
-  <p style="margin-top:1rem">这套「把程序拆成数据结构 + 算法、再连成一张图」的思路，来自三种编程范式——点选标签看详细解释：</p>
+  <p style="margin-top:1rem">这套「把程序拆成数据结构 + 算法、再连成一张图」的思路，来自三种编程范式——点击标签查看详细解释：</p>
 
   <div class="tabs" id="paradigmTabs" role="tablist">
     <button class="active" data-tab="oop" role="tab">面向对象 OOP</button>
@@ -216,7 +216,7 @@ li { margin-bottom: .3rem; }
     <h3 style="margin-top:0">面向对象（Object-Oriented Programming）</h3>
     <p><strong>一句话：</strong>把「数据」和「操作这些数据的行为」打包成对象，对象之间通过消息协作。</p>
     <p><strong>核心思想：</strong>程序由一群对象组成，每个对象持有自己的状态（字段）并暴露行为（方法）。三大特征是封装、继承、多态。状态分散在对象里、随时间变化，对象之间通过调用彼此的方法来协作。</p>
-    <p><strong>生活类比：</strong>像一家公司——每个员工（对象）管自己的抽屉（状态），别人通过「找他办事」（调用方法）来协作，不必知道他的抽屉里怎么放。</p>
+    <p><strong>生活类比：</strong>像一家公司——每个员工（对象）管理自己的状态，别人通过调用其方法（消息）来协作，而不必了解其内部状态如何存放。</p>
     <p><strong>在 TM Kit 里的角色：</strong>节点可以用对象来实现——继承 <code>AbstractImporter</code> / <code>AbstractAction</code> / <code>AbstractExporter</code>，对象持有自己的状态（缓存、连接等）。但框架刻意把「结构」交给图，对象只作为「实现载体」。</p>
   </div>
 
@@ -224,7 +224,7 @@ li { margin-bottom: .3rem; }
     <h3 style="margin-top:0">函数式（Functional Programming）</h3>
     <p><strong>一句话：</strong>把计算看成函数套函数——输入进、输出出，尽量不改变外部状态。</p>
     <p><strong>核心思想：</strong>函数是一等公民；推崇<strong>纯函数</strong>（同样的输入一定得到同样的输出、没有副作用）；数据不可变；用「组合」把小的纯函数拼成大的逻辑。</p>
-    <p><strong>生活类比：</strong>像数学公式，或流水线上的标准化工位——送进去原料、出来成品，工位本身不记任何东西。</p>
+    <p><strong>生活类比：</strong>像数学公式，或流水线上的标准化工位——输入原料、输出成品，工位本身不保留状态。</p>
     <p><strong>在 TM Kit 里的角色：</strong>这是节点内部默认的形态——action 通常写成纯函数（<code>liftPure</code>），同样的输入产出同样的输出，不依赖、也不修改外部状态。这带来了可测试、可回测。</p>
   </div>
 
@@ -237,18 +237,18 @@ li { margin-bottom: .3rem; }
   </div>
 
   <div class="callout">
-    <p><strong>总结：TM Kit = 数据流（结构）+ 函数式（节点内部），对象只是实现载体。</strong>图提供「数据怎么流动」的结构，节点内部的 action 写成纯函数，对象只在需要自定义状态时登场。这套组合最大的红利——<strong>同一份业务逻辑，既能实时跑，也能用历史数据回测，一个字都不用改</strong>。</p>
+    <p><strong>总结：TM Kit = 数据流（结构）+ 函数式（节点内部），对象只是实现载体。</strong>图提供「数据如何流动」的结构，节点内部的 action 写成纯函数，对象只在需要自定义状态时登场。这套组合的核心收益是——<strong>同一份业务逻辑，既可实时运行，也可用历史数据回测，无需修改</strong>。</p>
   </div>
 </section>
 
 <section id="first-program">
-  <div class="eyebrow">第 2 步 · 一个完整的程序</div>
-  <h2>一个 TM Kit 程序由四块组成</h2>
-  <p>先不看抽象概念，直接看一个真实可跑的最小程序（对应示例 <code>ex1_hello_pipeline</code>）：它每隔半秒产出一个递增整数，翻倍，然后打印。这样一个程序，从上到下只有四块。</p>
+  <div class="eyebrow">程序结构</div>
+  <h2>一个 TM Kit 程序由四个部分组成</h2>
+  <p>以下是一个最小可运行程序（对应示例 <code>ex1_hello_pipeline</code>）：每隔半秒产出一个递增整数，翻倍，然后打印。该程序由四个部分组成。</p>
 
   <div class="grid cols-4">
     <div class="card"><h4 style="margin-top:0">① Environment</h4><p style="font-size:.9rem">环境：一组「组件」的混合，承载时钟、日志、退出控制等能力。</p></div>
-    <div class="card"><h4 style="margin-top:0">② App 类型</h4><p style="font-size:.9rem">决定图<strong>怎么跑</strong>：实时多线程，还是单线程回测。</p></div>
+    <div class="card"><h4 style="margin-top:0">② App 类型</h4><p style="font-size:.9rem">决定图的执行语义：实时多线程，或单线程回测。</p></div>
     <div class="card"><h4 style="margin-top:0">③ AppRunner</h4><p style="font-size:.9rem">组图中枢：注册节点、连边、校验、启动。</p></div>
     <div class="card"><h4 style="margin-top:0">④ 节点 + 图</h4><p style="font-size:.9rem">importer/action/exporter 三个节点，用边连起来。</p></div>
   </div>
@@ -271,7 +271,7 @@ int main() {
     Env env;     // 环境实例
     R r(&amp;env);  // AppRunner 持有一个环境的指针
 
-    // —— ④ 节点 + 图：造节点 → 注册 → 连边 ——
+    // —— ④ 节点 + 图：创建节点 → 注册 → 连接 ——
     // importer：每隔 500ms 产出一个递增整数（回调返回"是否继续 + 数据包"）
     auto importer = M::uniformSimpleImporter&lt;int&gt;(
         [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
@@ -304,11 +304,11 @@ int main() {
   </details>
 
   <h3>① Environment：一组组件的混合</h3>
-  <p>Environment 本身几乎不做事——它是若干 <code>Component</code> 的「虚继承混合」（mixin）。源码里它的定义就一句话：</p>
+  <p>Environment 本身几乎不包含逻辑，它是若干 <code>Component</code> 的虚继承混合（mixin）：</p>
   <div class="codeblock"><div class="codetitle">tm_kit/infra/Environments.hpp</div><pre><code class="language-cpp">// an environment is simply a mixture of components
 template &lt;class ... Components&gt;
 class Environment : public virtual Components... { ... };</code></pre></div>
-  <p>组件各提供一种能力，按需往里放。写程序时，环境里<strong>至少要有两个组件</strong>：</p>
+  <p>各组件按需组合。编写程序时，环境至少需要两个组件：</p>
   <div class="table-wrap"><table>
     <thead><tr><th>组件</th><th>作用</th><th>实时常用</th><th>回测常用</th></tr></thead>
     <tbody>
@@ -322,17 +322,17 @@ class Environment : public virtual Components... { ... };</code></pre></div>
     <li><code>basic::TimeComponentEnhancedWithSpdLogging&lt;Clock, console&gt;</code>：把时钟和 spdlog 日志打包；第二个参数 <code>false</code> 打印到控制台、<code>true</code> 写日志文件。</li>
     <li><code>basic::IntIDComponent&lt;uint32_t&gt;</code> / <code>transport::CrossGuidComponent</code>：提供「生成唯一 id」的能力（要用带标签的 <code>Key</code> 时必须有其一）。</li>
   </ul>
-  <div class="callout"><p><strong>为什么环境要这么拼？</strong>因为「时间从哪来」「日志去哪」「要不要 id」这些是<strong>运行时的策略</strong>，不该写死在业务逻辑里。换个环境，同一份节点代码就能在实时/回测之间切换——这正是后文「运行模式」的核心。</p></div>
+  <div class="callout"><p><strong>环境为何采用组件混合？</strong>因为「时间从哪来」「日志去哪」「是否需要 id」都属于<strong>运行期策略</strong>，不应写死在业务逻辑中。更换环境即可让同一份节点代码在实时与回测之间切换，这正是「运行模式」一节的核心。</p></div>
 
-  <h3>② App 类型：决定图怎么跑</h3>
+  <h3>② App 类型：决定图的执行方式</h3>
   <p><code>M</code>（本文用 <code>M</code> 指代 App 类型）是四选一的模板：<code>RealTimeApp&lt;Env&gt;</code>（实时多线程）、<code>TopDownSinglePassIterationApp&lt;Env&gt;</code>（回测单线程）、<code>SinglePassIterationApp</code>（较早的拉取式回测）、<code>BasicWithTimeApp</code>（只做类型检查不真正执行）。</p>
-  <p>它只做两件事：①提供所有「造节点」的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，同一份代码换个 <code>M</code> 就换一套执行语义。</p>
+  <p>它只做两件事：①提供所有创建节点的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，更换 <code>M</code> 即更换执行语义。</p>
 
   <h3>③ AppRunner：组图中枢</h3>
   <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>registerImporter/registerAction/registerExporter</code> 在注册节点、<code>execute/connect</code> 在连边；<code>r.finalize()</code> 校验并启动整张图。</p>
 
   <h3>④ 数据是什么样子的：WithTime / InnerData / Key</h3>
-  <p>在图上流动的，不是裸的 <code>int</code>，而是<strong>带着时间戳的数据包</strong>：</p>
+  <p>在图上流动的不是未经包装的值，而是<strong>带时间戳的数据包</strong>：</p>
   <div class="codeblock"><div class="codetitle">tm_kit/infra/WithTimeData.hpp（节选）</div><pre><code class="language-cpp">template &lt;class T, class TimePoint&gt;
 struct WithTime {                 // 数据包本体
     TimePoint timePoint;          // 时间戳
@@ -348,17 +348,17 @@ struct TimedDataWithEnvironment { // InnerData：数据包 + 环境指针
 </section>
 
 <section id="nodes">
-  <div class="eyebrow">第 3 步 · 节点</div>
+  <div class="eyebrow">节点</div>
   <h2>节点分三类，外加一族「按单设施」</h2>
-  <p>图上所有节点，按「进/出」的方向先分三类。下面是三类核心节点的接口定义——每个节点类型都是个轻量「持有者」结构体，真正的逻辑写在对应的 <code>Abstract*</code> 抽象接口里，由你继承实现。</p>
+  <p>图上所有节点按「进/出」方向分为三类。下面是三类核心节点的接口定义——每个节点类型都是一个轻量「持有者」结构体，实际逻辑写在对应的 <code>Abstract*</code> 抽象接口中，由开发者继承实现。</p>
 
   <h3>① importer（导入节点）—— 只出不进</h3>
   <div class="grid cols-2">
     <div class="card nodecard" style="--c:var(--imp)">
       <div class="nodename">语义</div>
-      <p style="margin:.5rem 0 0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据「引入」图中——读网卡、读文件、定时器触发。数据源本身不画进图里。</p>
+      <p style="margin:.5rem 0 0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据引入图中——读网卡、读文件、定时器触发。数据源本身不体现在图中。</p>
     </div>
-    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 你要继承实现的接口：把数据"推"进图
+    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：将数据推入图中
 template &lt;class T&gt;
 class AbstractImporter : public virtual IExternalComponent {
 public:
@@ -380,7 +380,7 @@ M::uniformSimpleImporter&lt;int&gt;(             // 用 lambda 造 importer
       <div class="nodename">语义</div>
       <p style="margin:.5rem 0 0;font-size:.92rem">没有下游、只消费数据。把数据「送出」图外——打印、写文件、发网络请求等副作用。</p>
     </div>
-    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 你要继承实现的接口：处理到达的数据
+    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：处理到达的数据
 template &lt;class T&gt;
 class AbstractExporter : public virtual IExternalComponent {
 public:
@@ -426,7 +426,7 @@ public:
 auto act = M::fromAbstractAction(new MyAction());</code></pre></div>
 
   <h3>④ on-order facility（按单设施）—— 带标签的「下单 → 响应」</h3>
-  <p>普通流水线里数据单向流动。但有时你要「问一个问题、拿到对应的回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。它的接口：</p>
+  <p>普通流水线中数据单向流动。但有时需要「提出问题并获得对应回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。其接口如下：</p>
   <div class="codeblock"><div class="codetitle">AbstractOnOrderFacility&lt;A, B&gt; —— A 是订单类型，B 是响应类型</div><pre><code class="language-cpp">template &lt;class A, class B&gt;
 class AbstractOnOrderFacility {
 public:
@@ -440,7 +440,7 @@ public:
   <div class="callout"><p><strong>facility 的特别之处：它允许图中成环。</strong>普通 action 组成的环会被拒绝；但只要环里至少有一个 on-order facility，环就合法——这正是「订单 → 处理 → 再下单」这类反馈回路所需要的。facility 用一套与 action 不同的连接语法接入图。</p></div>
 
   <h3>⑤ facility 的三个「捆绑」变体</h3>
-  <p>一个按单设施常常还需要「订单以外的辅助数据」来加工。于是框架把 facility 与 importer/exporter 打包成三个变体——打包的几个接口<strong>可以由同一个对象实现</strong>（同时继承多个 <code>Abstract*</code>），这样 facility 就能拿到辅助数据。</p>
+  <p>按单设施通常还需要「订单以外的辅助数据」来加工。框架将 facility 与 importer/exporter 打包为三个变体——打包的多个接口<strong>可由同一个对象实现</strong>（同时继承多个 <code>Abstract*</code>），facility 由此获得辅助数据。</p>
   <div class="table-wrap"><table>
     <thead><tr><th>节点类型</th><th>组成</th><th>要继承的抽象接口</th></tr></thead>
     <tbody>
@@ -479,9 +479,9 @@ class AbstractIntegratedVIEOnOrderFacility
 </section>
 
 <section id="connections">
-  <div class="eyebrow">第 4 步 · 组图</div>
+  <div class="eyebrow">图连接</div>
   <h2>节点之间怎么连</h2>
-  <p>节点造出来后，要注册进 <code>AppRunner</code> 并连上边。连接的一端叫 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端叫 <code>Sink&lt;T&gt;</code>（数据去向句柄）。<code>AppRunner</code> 提供了这些连接接口：</p>
+  <p>节点创建后，需注册到 <code>AppRunner</code> 并连接边。连接的一端为 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端为 <code>Sink&lt;T&gt;</code>（数据去向句柄）。<code>AppRunner</code> 提供以下连接接口：</p>
 
   <div class="table-wrap"><table>
     <thead><tr><th>接口</th><th>作用</th></tr></thead>
@@ -509,10 +509,10 @@ r.connect(
     r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
     , r.exporterAsSink(printer)                          // doubleIt → print
 );</code></pre></div>
-  <p>注意一个常见坑：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
-  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/execute/connect 上。初学者建议先熟悉底层接口，再回头用便捷接口。</p></div>
+  <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
+  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/execute/connect 上。初学者建议先熟悉底层接口，再使用便捷接口。</p></div>
 
-  <p>facility 的接法稍有不同——订单源经过 facility 再出去，用 <code>placeOrderWithFacility</code> 一条龙接好：</p>
+  <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接：</p>
   <div class="codeblock"><pre><code class="language-cpp">r.registerOnOrderFacility("facility", facility);
 r.placeOrderWithFacility(
     r.importerAsSource(ordersImporter)   // Source&lt;Key&lt;int&gt;&gt;：订单
@@ -520,35 +520,35 @@ r.placeOrderWithFacility(
     , r.exporterAsSink(printer)          // Sink&lt;KeyedData&lt;int,int&gt;&gt;：响应
 );</code></pre></div>
 
-  <h3>连完之后：校验、出图、启动</h3>
+  <h3>连接完成后：校验、出图、启动</h3>
   <ul>
-    <li><strong>类型安全</strong>：连错类型（比如把 <code>int</code> 接到只收 <code>string</code> 的节点）<strong>编译期</strong>就报错——C++ 类型系统在帮你看图。</li>
+    <li><strong>类型安全</strong>：连错类型（例如把 <code>int</code> 接到只收 <code>string</code> 的节点）会在<strong>编译期</strong>报错——类型检查在编译期完成。</li>
     <li><strong><code>finalize()</code></strong>：校验图（每个输入是否都连上、有没有非法环），然后启动图（见下节）。</li>
     <li><strong>Graphviz 出图</strong>：<code>r.writeGraphVizDescription(stream, "图名")</code> 输出 DOT 文本，渲染成图片（示例 ex6）。</li>
   </ul>
 </section>
 
 <section id="modes">
-  <div class="eyebrow">第 5 步 · 怎么跑</div>
+  <div class="eyebrow">运行模式</div>
   <h2>两种运行模式：数据是怎么被推动的</h2>
-  <p>选哪种模式，只问一个问题：<strong>时间从哪来？</strong>时间来自挂钟，就是实时；时间来自数据自带的时间戳，就是回测。业务图本身一个字都不用改——差别全部在 App 类型（<code>M</code>）和环境的时钟组件上。</p>
+  <p>选择哪种模式，取决于<strong>时间来源</strong>：时间来自挂钟则为实时，时间来自数据自带的时间戳则为回测。业务图本身无需修改——差别仅在 App 类型（<code>M</code>）和环境的时钟组件。</p>
 
   <h3>实时：RealTimeApp —— 多线程，靠线程推数据</h3>
   <ul>
     <li><code>RealTimeApp&lt;Env&gt;</code> 是<strong>多线程</strong>的（<code>PossiblyMultiThreaded = true</code>）。</li>
     <li>每个 importer 拿到<strong>自己的线程</strong>：在 <code>finalize()</code> 时，框架对每个 <code>IExternalComponent</code> 调用 <code>start(env)</code>；一个 importer 的 <code>start()</code> 通常就是启动一个循环，不断 <code>publish</code> 数据。</li>
     <li>数据沿边<strong>被「推」向下游</strong>：importer 线程调用 <code>publish</code> → 下游 action 的 handler 被调度执行（可配置为专用线程/共享线程池）→ 继续 <code>publish</code> 到更下游 → 最终到 exporter。</li>
-    <li>节点内部用 <code>std::mutex</code>（或其它同步原语）保护，多个线程同时喂数据也不会乱。</li>
-    <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台自己跑。所以 main 必须用 <code>terminationController(...)</code> 阻塞住，否则进程立刻退出。</li>
+    <li>节点内部用 <code>std::mutex</code>（或其它同步原语）保护，多个线程并发写入也不会产生竞态。</li>
+    <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台运行。因此 main 需用 <code>terminationController(...)</code> 阻塞，否则进程立即退出。</li>
   </ul>
 
   <h3>回测：TopDownSinglePassIterationApp —— 单线程，靠时间队列推数据</h3>
   <ul>
     <li><code>TopDownSinglePassIterationApp&lt;Env&gt;</code> 是<strong>单线程</strong>的（<code>PossiblyMultiThreaded = false</code>）。</li>
-    <li>时间由<strong>数据自带的时间戳</strong>驱动，不理会挂钟。</li>
+    <li>时间由<strong>数据自带的时间戳</strong>驱动，不使用挂钟。</li>
     <li>执行方向是<strong>正向推送</strong>：importer 把数据推进一个<strong>按时间排序的全局优先队列</strong>；<code>finalize()</code> 内部是一个「<code>while (env-&gt;running()) runOneStep(env)</code>」的循环，每次都从队首取出<strong>时间最早</strong>的那条数据去执行，执行完继续往下游推、又产生新的时间点进入队列。</li>
     <li><strong><code>finalize()</code> 跑完整遍才返回</strong>，不需要 terminationController 阻塞。</li>
-    <li>「跑完整遍」由<strong>数据的 final 标记</strong>触发：importer 数据耗尽时发一条 <code>finalFlag=true</code> 的包，配 <code>FlagExitControlComponent</code> 感知后 <code>running()</code> 变 false，循环结束。漏发 final 标记会让回测永不结束——这是最常踩的坑之一。</li>
+    <li>「跑完整遍」由<strong>数据的 final 标记</strong>触发：importer 数据耗尽时发送一条 <code>finalFlag=true</code> 的包，<code>FlagExitControlComponent</code> 感知后 <code>running()</code> 变为 false，循环结束。漏发 final 标记会导致回测永不结束，这是最常见的错误之一。</li>
   </ul>
 
   <div class="table-wrap"><table>
@@ -563,9 +563,9 @@ r.placeOrderWithFacility(
     </tbody>
   </table></div>
 
-  <h3>importer / exporter 怎么实现</h3>
-  <p><strong>importer</strong>（把外部数据引入图）有两条路：</p>
-  <div class="codeblock"><pre><code class="language-cpp">// 路 1：继承 AbstractImporter&lt;T&gt;，在 start() 里循环 publish
+  <h3>importer / exporter 的实现</h3>
+  <p><strong>importer</strong>（把外部数据引入图）有两种实现方式：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// 方式 1：继承 AbstractImporter&lt;T&gt;，在 start() 中循环 publish
 class MySource : public M::AbstractImporter&lt;int&gt; {
 public:
     void start(Env *env) override {              // finalize 时被调用
@@ -578,7 +578,7 @@ public:
 };
 auto imp = M::importer(new MySource());
 
-// 路 2：用 uniformSimpleImporter 工厂 + lambda
+// 方式 2：用 uniformSimpleImporter 工厂 + lambda
 auto imp = M::uniformSimpleImporter&lt;int&gt;(
     [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
         return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), 42, false } } };
@@ -588,7 +588,7 @@ auto imp = M::uniformSimpleImporter&lt;int&gt;(
 auto imp = basic::AppClockHelper&lt;M&gt;::Importer
     ::createRecurringClockImporter&lt;std::string&gt;(start, end, 1s, factory);</code></pre></div>
   <p><strong>exporter</strong>（把数据送出图外）类似：</p>
-  <div class="codeblock"><pre><code class="language-cpp">// 路 1：继承 AbstractExporter&lt;T&gt;，实现 handle()
+  <div class="codeblock"><pre><code class="language-cpp">// 方式 1：继承 AbstractExporter&lt;T&gt;，实现 handle()
 class Printer : public M::AbstractExporter&lt;int&gt; {
 public:
     void handle(M::InnerData&lt;int&gt; &amp;&amp;x) override {  // 每条到达都调用
@@ -597,20 +597,20 @@ public:
 };
 auto exp = M::exporter(new Printer());
 
-// 路 2：工厂 / lambda
+// 方式 2：工厂 / lambda
 auto exp = M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) { … });
 auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre></div>
 
-  <div class="callout"><p><strong>这套设计的价值：写完一次业务逻辑，实时上线、回测验证共用同一份图。</strong>唯一的差别是环境里的时钟组件，以及数据源的时间窗口——实时用「现在」，回测用一段固定的历史时间。示例 ex4 完整演示了这一点。</p></div>
+  <div class="callout"><p><strong>该设计的价值在于：业务逻辑编写一次，即可在实时上线与回测验证中共用同一份图。</strong>唯一的差别是环境中的时钟组件，以及数据源的时间窗口——实时使用「现在」，回测使用一段固定的历史时间。示例 ex4 完整演示了这一点。</p></div>
 </section>
 
 <section id="examples">
-  <div class="eyebrow">配套示例</div>
-  <h2>6 个示例，从 hello world 到双模</h2>
-  <p>示例都在 <code>tm_examples/tutorial/</code> 下，每个是单文件、带中文注释。构建方式见仓库 <code>build-common/build.sh</code>；以 release 为例，进到 <code>tm_examples</code> 后只编译这几个目标：</p>
-  <p class="cmd">ninja -C builddir_release -j4 tutorial/ex1_hello_pipeline/ex1_hello_pipeline …（其余目标同理）</p>
+  <div class="eyebrow">示例</div>
+  <h2>配套示例</h2>
+  <p>示例位于 <code>tm_examples/tutorial/</code> 下，每个为单文件、带中文注释。构建方式见仓库 <code>build-common/build.sh</code>；以 release 为例，在 <code>tm_examples</code> 下只编译这几个目标：</p>
+  <p class="cmd">ninja -C builddir_release -j4 tutorial/ex1_hello_pipeline/ex1_hello_pipeline …（其余目标依此类推）</p>
   <div class="grid" style="margin-top:1.2rem">
-    <div class="card example"><div class="num">1</div><div class="body"><h3>hello 流水线 · ex1_hello_pipeline</h3><p>最小数据流：importer → action（×2）→ exporter。本页「第一个程序」就是它。</p><p class="cmd">./tutorial/ex1_hello_pipeline/ex1_hello_pipeline</p></div></div>
+    <div class="card example"><div class="num">1</div><div class="body"><h3>最小流水线 · ex1_hello_pipeline</h3><p>最小数据流：importer → action（×2）→ exporter。</p><p class="cmd">./tutorial/ex1_hello_pipeline/ex1_hello_pipeline</p></div></div>
     <div class="card example"><div class="num">2</div><div class="body"><h3>按单设施 · ex2_on_order_facility</h3><p>带标签的「下单 → 响应」，展示 on-order facility 与 Key/KeyedData。</p><p class="cmd">./tutorial/ex2_on_order_facility/ex2_on_order_facility</p></div></div>
     <div class="card example"><div class="num">3</div><div class="body"><h3>连接与分支 · ex3_connection_styles</h3><p>一个 source 接多个下游，演示 source.clone() 的用法。</p><p class="cmd">./tutorial/ex3_connection_styles/ex3_connection_styles</p></div></div>
     <div class="card example"><div class="num">4</div><div class="body"><h3>实时 vs 回测 · ex4_two_modes</h3><p>同一份模板化业务图，分别用 RealTimeApp 和 TopDownSinglePassIterationApp 跑。</p><p class="cmd">./tutorial/ex4_two_modes/ex4_two_modes top_down</p></div></div>
@@ -621,7 +621,7 @@ auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre>
 </main>
 
 <footer>
-  <p>术语译名遵循 tm_kit_reference 的 <code>GLOSSARY.md</code>：importer=导入节点、exporter=导出节点、action=动作节点、on-order facility=按单设施。想继续深入，可读 tm_kit_reference 的 <code>QUICK_START.md</code> 与 <code>tm_infra/00-overview.md</code>。</p>
+  <p>术语译名遵循 tm_kit_reference 的 <code>GLOSSARY.md</code>：importer=导入节点、exporter=导出节点、action=动作节点、on-order facility=按单设施。继续深入可参考 tm_kit_reference 的 <code>QUICK_START.md</code> 与 <code>tm_infra/00-overview.md</code>。</p>
 </footer>
 </div>
 

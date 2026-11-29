@@ -26,6 +26,7 @@
   - 后续修订（用户要求用底层接口）：示例与讲解全部改用底层接口——`M::uniformSimpleImporter` / `M::liftPure` / `M::simpleExporter` / `M::liftPureOnOrderFacility` 造节点，`registerXxx` + `execute` / `connect` / `placeOrderWithFacility` 组图；`DeclarativeGraph` / `GenericLift` 从教学中移除，仅在页面「图连接」一节作为「扩展（进阶再学）」提一句。ex3 由「命令式 vs 声明式」改为「连接与分支（source.clone）」。
   - 后续修订（用户要求）：编程范式只讲面向对象 / 函数式 / 数据流三种，做成点击标签切换的详细解释（各含一句话、核心思想、生活类比、在 TM Kit 里的角色）；Action 节点补充「可自定义继承 `M::AbstractAction<A,B>`（实现 handle、用 publish 产出，经 `M::fromAbstractAction` 接入）」，不再声称 action 只能靠 lift。
   - 后续修订（用户要求）：第一章标题改为「程序 = 数据结构 + 算法」，补两张卡讲 TM Kit 对应关系（数据结构 = 节点输入输出数据定义/交换协议，算法 = 节点处理逻辑）；3D 演示图的数据粒子按「类型」着色（原始数据/变换结果/订单/响应各一色）、按「时间」变化亮度与大小（越接近下游越亮越大），图例同步更新。
+  - 后续修订（用户要求）：全文去除口语化表达与任务背景描述（如「这份培训面向…」「点选」「踩坑」「一条龙」「hello world」「怎么跑/怎么拼」「路 1/路 2」等），改用正式表述；步骤 eyebrow 改为主题词（概述/程序结构/节点/图连接/运行模式/示例）。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
