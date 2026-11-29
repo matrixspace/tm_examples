@@ -804,6 +804,20 @@ int main() {
     <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台运行。因此 main 需用 <code>terminationController(...)</code> 阻塞，否则进程立即退出。</li>
   </ul>
 
+  <h4 style="margin-top:1.2rem">节点的执行器（executor）</h4>
+  <p><code>RealTimeApp</code> 把节点逻辑和调度方式分开：统一的 <code>ExecHandler</code> 负责数据分派与时间/版本检查，<strong>执行器（executor）</strong>决定 handler 回调在<strong>哪里</strong>执行——在调用线程同步执行、在专用线程执行，还是交给共享线程池。</p>
+  <p>关键开关是 <code>LiftParameters::SuggestThreaded</code>：<code>false</code>（默认）选 <code>Inline</code>，在调用 <code>publish</code> 的那个线程上直接执行；<code>true</code> 选 <code>Threaded</code>，交给执行器（默认是 <code>DedicatedThreadExecutor</code>，为每个 threaded 节点开一条专用线程）。通过 Environment 选择执行器，无需为 action / exporter / facility 各维护同步与异步两份实现。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>执行器</th><th>节点上下文</th><th>同一节点回调串行</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>InlineExecutor</code></td><td>无（调用线程直接执行）</td><td>否（多生产者可并发进入）</td><td>默认非 threaded 节点</td></tr>
+      <tr><td><code>DedicatedThreadExecutor</code></td><td>一条专用线程</td><td>是</td><td>默认 threaded 执行器（mutex + deque 队列）</td></tr>
+      <tr><td><code>RealTimeSharedPoolExecutor</code></td><td>进程共享池，每节点一个 strand</td><td>是（同节点互斥，但不固定 OS 线程）</td><td>tm_basic 可选</td></tr>
+      <tr><td><code>MoodycamelThreadedExecutor</code></td><td>一条专用线程</td><td>是</td><td>tm_basic 可选，不保证跨生产者全局 FIFO</td></tr>
+    </tbody>
+  </table></div>
+  <p>这些执行器只对 <code>RealTimeApp</code> 生效；回测模式忽略 <code>SuggestThreaded</code>，始终单线程按时间顺序执行。</p>
+
   <h3>回测：TopDownSinglePassIterationApp —— 单线程，靠时间队列推数据</h3>
   <ul>
     <li><code>TopDownSinglePassIterationApp&lt;Env&gt;</code> 是<strong>单线程</strong>的（<code>PossiblyMultiThreaded = false</code>）。</li>
