@@ -24,6 +24,7 @@
 - 新增 `tutorial/index.html` —— 单 HTML 培训页（含 3D 图、交互式切换、6 示例指南）。
   - 后续修订（用户要求加详）：新增「第一个程序」章节（逐块讲 Environment/App 类型/AppRunner/节点与图，含 Environment 必须组件表）；节点类型章节列出 AbstractImporter / AbstractExporter / AbstractOnOrderFacility 及 facility 三捆绑的具体接口定义；图连接章节列出 AppRunner 连接接口表；运行模式章节详细讲实时（多线程 push）/ 回测（单线程时间队列 push）的执行模型与 importer/exporter 实现方法。
   - 后续修订（用户要求用底层接口）：示例与讲解全部改用底层接口——`M::uniformSimpleImporter` / `M::liftPure` / `M::simpleExporter` / `M::liftPureOnOrderFacility` 造节点，`registerXxx` + `execute` / `connect` / `placeOrderWithFacility` 组图；`DeclarativeGraph` / `GenericLift` 从教学中移除，仅在页面「图连接」一节作为「扩展（进阶再学）」提一句。ex3 由「命令式 vs 声明式」改为「连接与分支（source.clone）」。
+  - 后续修订（用户要求）：编程范式只讲面向对象 / 函数式 / 数据流三种，做成点击标签切换的详细解释（各含一句话、核心思想、生活类比、在 TM Kit 里的角色）；Action 节点补充「可自定义继承 `M::AbstractAction<A,B>`（实现 handle、用 publish 产出，经 `M::fromAbstractAction` 接入）」，不再声称 action 只能靠 lift。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。

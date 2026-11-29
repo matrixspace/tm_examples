@@ -192,18 +192,41 @@ li { margin-bottom: .3rem; }
 <main>
 <section id="paradigms">
   <div class="eyebrow">第 1 步 · 铺垫</div>
-  <h2>先认识几种编程范式</h2>
-  <p>「范式」就是组织程序的一套思路。同一个问题可以用完全不同的范式来解。理解 TM Kit 之前，先看它站在哪几家的肩膀上——点选每张卡片看一句话解释和类比。</p>
-  <div class="grid cols-4" id="paradigmGrid">
-    <div class="card paradigm" data-p="imperative"><div class="pname">命令式 imperative</div><div class="analogy">一条条命令按顺序执行，告诉机器「怎么做」。</div></div>
-    <div class="card paradigm" data-p="oop"><div class="pname">面向对象 OOP</div><div class="analogy">把数据和行为打包成对象，对象之间互相发消息。</div></div>
-    <div class="card paradigm" data-p="functional"><div class="pname">函数式 functional</div><div class="analogy">把计算看成函数套函数；输入进、输出出，尽量不改变外部状态。</div></div>
-    <div class="card paradigm" data-p="declarative"><div class="pname">声明式 declarative</div><div class="analogy">只描述「要什么」，不写「怎么一步步做」。</div></div>
-    <div class="card paradigm" data-p="reactive"><div class="pname">响应式 reactive</div><div class="analogy">像电子表格：上游单元格一变，下游自动跟着更新。</div></div>
-    <div class="card paradigm" data-p="dataflow"><div class="pname">数据流 dataflow</div><div class="analogy">像流水线/电路：数据沿「管道」在节点之间流动。</div></div>
+  <h2>理解 TM Kit 需要的三种编程范式</h2>
+  <p>「范式」就是组织程序的一套思路。TM Kit 站在三家的肩膀上：<strong>面向对象</strong>（节点作为对象的实现载体）、<strong>函数式</strong>（节点内部的纯变换）、<strong>数据流</strong>（整张图的结构）。点选标签看每种范式的详细解释。</p>
+
+  <div class="tabs" id="paradigmTabs" role="tablist">
+    <button class="active" data-tab="oop" role="tab">面向对象 OOP</button>
+    <button data-tab="functional" role="tab">函数式 functional</button>
+    <button data-tab="dataflow" role="tab">数据流 dataflow</button>
   </div>
+
+  <div class="card" id="paradigm-panel-oop" style="margin-top:1rem">
+    <h3 style="margin-top:0">面向对象（Object-Oriented Programming）</h3>
+    <p><strong>一句话：</strong>把「数据」和「操作这些数据的行为」打包成对象，对象之间通过消息协作。</p>
+    <p><strong>核心思想：</strong>程序由一群对象组成，每个对象持有自己的状态（字段）并暴露行为（方法）。三大特征是封装、继承、多态。状态分散在对象里、随时间变化，对象之间通过调用彼此的方法来协作。</p>
+    <p><strong>生活类比：</strong>像一家公司——每个员工（对象）管自己的抽屉（状态），别人通过「找他办事」（调用方法）来协作，不必知道他的抽屉里怎么放。</p>
+    <p><strong>在 TM Kit 里的角色：</strong>节点可以用对象来实现——继承 <code>AbstractImporter</code> / <code>AbstractAction</code> / <code>AbstractExporter</code>，对象持有自己的状态（缓存、连接等）。但框架刻意把「结构」交给图，对象只作为「实现载体」。</p>
+  </div>
+
+  <div class="card" id="paradigm-panel-functional" style="margin-top:1rem" hidden>
+    <h3 style="margin-top:0">函数式（Functional Programming）</h3>
+    <p><strong>一句话：</strong>把计算看成函数套函数——输入进、输出出，尽量不改变外部状态。</p>
+    <p><strong>核心思想：</strong>函数是一等公民；推崇<strong>纯函数</strong>（同样的输入一定得到同样的输出、没有副作用）；数据不可变；用「组合」把小的纯函数拼成大的逻辑。</p>
+    <p><strong>生活类比：</strong>像数学公式，或流水线上的标准化工位——送进去原料、出来成品，工位本身不记任何东西。</p>
+    <p><strong>在 TM Kit 里的角色：</strong>这是节点内部默认的形态——action 通常写成纯函数（<code>liftPure</code>），同样的输入产出同样的输出，不依赖、也不修改外部状态。这带来了可测试、可回测。</p>
+  </div>
+
+  <div class="card" id="paradigm-panel-dataflow" style="margin-top:1rem" hidden>
+    <h3 style="margin-top:0">数据流（Dataflow）</h3>
+    <p><strong>一句话：</strong>把程序看成一张图，数据沿「边」在「节点」之间流动。</p>
+    <p><strong>核心思想：</strong>程序 = 节点 + 边。节点是处理数据的工位，边是数据流动的管道。数据到达哪个节点，哪个节点就被「激活」去处理；节点之间不直接互相调用，只通过数据流动协作。</p>
+    <p><strong>生活类比：</strong>像电路（电流沿导线流动）、流水线（工件沿传送带流动）、自来水系统（水沿管道流动）。</p>
+    <p><strong>在 TM Kit 里的角色：</strong>这是 TM Kit 的核心——整张图就是数据流：importer 把数据引入、action 变换、exporter 导出，数据带着时间戳流动。</p>
+  </div>
+
   <div class="callout">
-    <p><strong>TM Kit 的核心思想，是「数据流」+「函数式」。</strong>它把程序表达成一张图：节点是处理数据的「工位」（大多是纯变换：同样的输入得到同样的输出），边是数据流动的「管道」。这套抽象最大的红利是——<strong>同一份业务逻辑，既能实时跑，也能用历史数据回测，一个字都不用改</strong>。</p>
+    <p><strong>总结：TM Kit = 数据流（结构）+ 函数式（节点内部），对象只是实现载体。</strong>图提供「数据怎么流动」的结构，节点内部的 action 写成纯函数，对象只在需要自定义状态时登场。这套组合最大的红利——<strong>同一份业务逻辑，既能实时跑，也能用历史数据回测，一个字都不用改</strong>。</p>
   </div>
 </section>
 
@@ -372,12 +395,24 @@ struct Action {
     …
 };</code></pre></div>
   </div>
-  <p style="margin-top:.8rem">action 没有「继承实现的抽象接口」——它靠 <strong>lift（提升）</strong> 把普通函数包装成节点。几种形态：</p>
+  <p style="margin-top:.8rem">action 最常用的是 <strong>lift（提升）</strong> 把普通函数包装成节点：</p>
   <div class="codeblock"><pre><code class="language-cpp">M::liftPure&lt;A&gt;(f)     // 输入 A，必定产出一个 B = f(A)
 M::liftMaybe&lt;A&gt;(f)    // 输入 A，可能不产出（返回 std::optional）
 M::liftMulti&lt;A&gt;(f)    // 输入 A，产出多个（返回容器，下游逐条收）
 M::kleisli&lt;A&gt;(f)      // 直接操作 InnerData&lt;A&gt;，可控制输出时间/是否产出
 M::enhancedMaybe&lt;A&gt;(f)// f 额外收到时间戳：f(time_point, A)</code></pre></div>
+  <p>需要自定义状态或复杂生命周期时，action 也可以<strong>直接继承 <code>M::AbstractAction&lt;A,B&gt;</code></strong>，实现 <code>handle</code> 处理输入、用 <code>publish</code> 产出，再通过 <code>M::fromAbstractAction</code> 接入：</p>
+  <div class="codeblock"><pre><code class="language-cpp">class MyAction : public M::AbstractAction&lt;int, int&gt; {
+public:
+    bool isThreaded() const override { return false; }              // 簿记：是否专用线程
+    bool isOneTimeOnly() const override { return false; }           // 簿记：是否只跑一次
+    void setIdleWorker(std::function&lt;void(void*)&gt;) override {}     // 簿记：设置空闲回调
+    void setStartWaiter(std::function&lt;void()&gt;) override {}        // 簿记：设置启动等待
+    void handle(M::InnerData&lt;int&gt; &amp;&amp;data) override {          // 处理输入
+        this-&gt;publish(data.environment, data.timedData.value * 2, data.timedData.finalFlag);
+    }
+};
+auto act = M::fromAbstractAction(new MyAction());</code></pre></div>
 
   <h3>④ on-order facility（按单设施）—— 带标签的「下单 → 响应」</h3>
   <p>普通流水线里数据单向流动。但有时你要「问一个问题、拿到对应的回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。它的接口：</p>
@@ -584,15 +619,20 @@ auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre>
 <script>
 document.querySelectorAll('pre code.language-cpp').forEach(function(el){ hljs.highlightElement(el); });
 
-var paradigmGrid = document.getElementById('paradigmGrid');
-if (paradigmGrid) {
-  paradigmGrid.addEventListener('click', function(e){
-    var card = e.target.closest('.paradigm');
-    if (!card) return;
-    paradigmGrid.querySelectorAll('.paradigm').forEach(function(c){ c.classList.remove('active'); });
-    card.classList.add('active');
+var paradigmTabs = document.getElementById('paradigmTabs');
+if (paradigmTabs) {
+  var panels = {
+    oop: document.getElementById('paradigm-panel-oop'),
+    functional: document.getElementById('paradigm-panel-functional'),
+    dataflow: document.getElementById('paradigm-panel-dataflow')
+  };
+  paradigmTabs.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    paradigmTabs.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    Object.keys(panels).forEach(function(k){ if (panels[k]) panels[k].hidden = (k !== btn.dataset.tab); });
   });
-  paradigmGrid.querySelector('.paradigm[data-p="dataflow"]').classList.add('active');
 }
 </script>
 <script>
