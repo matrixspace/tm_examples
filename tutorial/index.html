@@ -928,21 +928,59 @@ if (paradigmTabs) {
   var world = new THREE.Group();
   scene.add(world);
 
-  var nodeColors = { imp: 0x2F8F46, act: 0x3A6BD8, exp: 0xC05621, fac: 0xB23A7A };
+  function makeNode(type) {
+    var mat = function(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.15 }); };
+    var g = new THREE.Group();
+    if (type === 'imp') {
+      // 寒冰射手：绿头 + 冰蓝炮管 + 豌豆，朝 +X（下游）射击
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 24), mat(0x3BA24F)));
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.6, 16), mat(0x6FD3E8));
+      barrel.rotation.z = -Math.PI / 2;
+      barrel.position.x = 0.42;
+      g.add(barrel);
+      var pea = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), mat(0x6FD3E8));
+      pea.position.x = 0.76;
+      g.add(pea);
+    } else if (type === 'act') {
+      // 齿轮：转动的加工机
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 24), mat(0x3A6BD8)));
+      for (var i = 0; i < 8; i++) {
+        var ang = i * Math.PI / 4;
+        var tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), mat(0x3A6BD8));
+        tooth.position.set(Math.cos(ang) * 0.42, 0, Math.sin(ang) * 0.42);
+        tooth.rotation.y = ang;
+        g.add(tooth);
+      }
+    } else if (type === 'fac') {
+      // 售货机：投订单 → 出商品
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.5), mat(0xB23A7A)));
+      var slot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), mat(0x0B0F17));
+      slot.position.set(0, 0.02, 0.26);
+      g.add(slot);
+      var item = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mat(0x14B8C4));
+      item.position.set(0, -0.32, 0.32);
+      g.add(item);
+    } else {
+      // 打印机：打印输出
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.5), mat(0xC05621)));
+      var paper = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.3), mat(0xE8EDF5));
+      paper.position.set(0.4, 0, 0);
+      g.add(paper);
+    }
+    return g;
+  }
   var nodes = [
     { type: 'imp', pos: [-5, 0, 0] },
     { type: 'act', pos: [ 0, 0, 0] },
     { type: 'fac', pos: [ 0, 2.4, -0.4] },
     { type: 'exp', pos: [ 5, 0, 0] }
   ];
+  var gears = [];
   nodes.forEach(function(n){
-    var geo;
-    if (n.type === 'imp') geo = new THREE.SphereGeometry(0.6, 32, 32);
-    else if (n.type === 'fac') geo = new THREE.ConeGeometry(0.55, 1.1, 5);
-    else geo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
-    var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: nodeColors[n.type], roughness: 0.35, metalness: 0.15 }));
+    var mesh = makeNode(n.type);
     mesh.position.set(n.pos[0], n.pos[1], n.pos[2]);
     world.add(mesh);
+    if (n.type === 'act') gears.push(mesh);
   });
 
   // 每条边代表一种"数据"：类型用颜色区分
@@ -1003,6 +1041,7 @@ if (paradigmTabs) {
   function animate(){
     requestAnimationFrame(animate);
     if (!reduceMotion) {
+      gears.forEach(function(g){ g.rotation.y += 0.012; });
       particles.forEach(function(p){
         var u = p.userData;
         u.t += 0.004; if (u.t > 1) u.t -= 1;
@@ -1074,7 +1113,43 @@ if (paradigmTabs) {
     return sp;
   }
 
-  var nodeColors = { imp: 0x2F8F46, act: 0x3A6BD8, exp: 0xC05621, fac: 0xB23A7A };
+  function makeNode(type) {
+    var mat = function(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.15 }); };
+    var g = new THREE.Group();
+    if (type === 'imp') {
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 24), mat(0x3BA24F)));
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.6, 16), mat(0x6FD3E8));
+      barrel.rotation.z = -Math.PI / 2;
+      barrel.position.x = 0.42;
+      g.add(barrel);
+      var pea = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), mat(0x6FD3E8));
+      pea.position.x = 0.76;
+      g.add(pea);
+    } else if (type === 'act') {
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 24), mat(0x3A6BD8)));
+      for (var i = 0; i < 8; i++) {
+        var ang = i * Math.PI / 4;
+        var tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), mat(0x3A6BD8));
+        tooth.position.set(Math.cos(ang) * 0.42, 0, Math.sin(ang) * 0.42);
+        tooth.rotation.y = ang;
+        g.add(tooth);
+      }
+    } else if (type === 'fac') {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.5), mat(0xB23A7A)));
+      var slot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), mat(0x0B0F17));
+      slot.position.set(0, 0.02, 0.26);
+      g.add(slot);
+      var item = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mat(0x14B8C4));
+      item.position.set(0, -0.32, 0.32);
+      g.add(item);
+    } else {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.5), mat(0xC05621)));
+      var paper = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.3), mat(0xE8EDF5));
+      paper.position.set(0.4, 0, 0);
+      g.add(paper);
+    }
+    return g;
+  }
   var nodes = [
     { name: 'numbers', type: 'imp', pos: [-5, 0, 0] },
     { name: 'double', type: 'act', pos: [-2.5, 0, 0] },
@@ -1082,14 +1157,12 @@ if (paradigmTabs) {
     { name: 'square', type: 'fac', pos: [2.5, 0, 0] },
     { name: 'print', type: 'exp', pos: [5, 0, 0] }
   ];
+  var gears = [];
   nodes.forEach(function(n){
-    var geo;
-    if (n.type === 'imp') geo = new THREE.SphereGeometry(0.5, 32, 32);
-    else if (n.type === 'fac') geo = new THREE.ConeGeometry(0.5, 1.0, 5);
-    else geo = new THREE.BoxGeometry(0.9, 0.9, 0.9);
-    var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: nodeColors[n.type], roughness: 0.35, metalness: 0.15 }));
+    var mesh = makeNode(n.type);
     mesh.position.set(n.pos[0], n.pos[1], n.pos[2]);
     world.add(mesh);
+    if (n.type === 'act') gears.push(mesh);
     var label = makeTextSprite(n.name, 24, 0.55);
     label.position.set(n.pos[0], n.pos[1] + 1.1, n.pos[2]);
     world.add(label);
@@ -1153,6 +1226,7 @@ if (paradigmTabs) {
   function animate(){
     requestAnimationFrame(animate);
     if (!reduceMotion) {
+      gears.forEach(function(g){ g.rotation.y += 0.012; });
       particles.forEach(function(g){
         var u = g.userData;
         u.t += 0.0035; if (u.t > 1) u.t -= 1;
