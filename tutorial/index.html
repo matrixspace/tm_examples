@@ -354,8 +354,17 @@ struct TimedDataWithEnvironment { // InnerData：数据包 + 环境指针
   <h3>① importer（导入节点）—— 只出不进</h3>
   <div class="grid cols-2">
     <div class="card nodecard" style="--c:var(--imp)">
-      <div class="nodename">语义</div>
-      <p style="margin:.5rem 0 0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据引入图中——读网卡、读文件、定时器触发。数据源本身不体现在图中。</p>
+      <figure style="margin:0 0 .5rem">
+        <svg viewBox="0 0 240 96" role="img" aria-label="importer 节点：没有上游，数据向外流出">
+          <defs><marker id="imp-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <ellipse cx="82" cy="48" rx="58" ry="30" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
+          <text x="82" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">importer</text>
+          <text x="82" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">只出不进</text>
+          <line x1="140" y1="48" x2="210" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#imp-arr)"></line>
+          <text x="176" y="38" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">数据</text>
+        </svg>
+      </figure>
+      <p style="margin:0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据引入图中——读网卡、读文件、定时器触发。数据源本身不体现在图中。</p>
     </div>
     <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：将数据推入图中
 template &lt;class T&gt;
@@ -376,8 +385,17 @@ M::uniformSimpleImporter&lt;int&gt;(             // 用 lambda 造 importer
   <h3>② exporter（导出节点）—— 只进不出</h3>
   <div class="grid cols-2">
     <div class="card nodecard" style="--c:var(--exp)">
-      <div class="nodename">语义</div>
-      <p style="margin:.5rem 0 0;font-size:.92rem">没有下游、只消费数据。把数据「送出」图外——打印、写文件、发网络请求等副作用。</p>
+      <figure style="margin:0 0 .5rem">
+        <svg viewBox="0 0 240 96" role="img" aria-label="exporter 节点：数据流入，没有下游">
+          <defs><marker id="exp-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="30" y1="48" x2="100" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#exp-arr)"></line>
+          <text x="64" y="38" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">数据</text>
+          <rect x="100" y="18" width="98" height="60" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+          <text x="149" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">exporter</text>
+          <text x="149" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">只进不出</text>
+        </svg>
+      </figure>
+      <p style="margin:0;font-size:.92rem">没有下游、只消费数据。把数据「送出」图外——打印、写文件、发网络请求等副作用。</p>
     </div>
     <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：处理到达的数据
 template &lt;class T&gt;
@@ -395,8 +413,19 @@ M::trivialExporter&lt;int&gt;();                      // 什么都不做</code><
   <h3>③ action（动作节点）—— 有进有出</h3>
   <div class="grid cols-2">
     <div class="card nodecard" style="--c:var(--act)">
-      <div class="nodename">语义</div>
-      <p style="margin:.5rem 0 0;font-size:.92rem">既有上游也有下游，把输入变换成输出。是图里的「加工工位」，通常写成纯函数。</p>
+      <figure style="margin:0 0 .5rem">
+        <svg viewBox="0 0 240 96" role="img" aria-label="action 节点：有输入也有输出">
+          <defs><marker id="act-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="24" y1="48" x2="78" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#act-arr)"></line>
+          <text x="50" y="38" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">输入</text>
+          <rect x="78" y="18" width="92" height="60" rx="14" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="124" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">action</text>
+          <text x="124" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">进 + 出</text>
+          <line x1="170" y1="48" x2="220" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#act-arr)"></line>
+          <text x="196" y="38" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">输出</text>
+        </svg>
+      </figure>
+      <p style="margin:0;font-size:.92rem">既有上游也有下游，把输入变换成输出。是图里的「加工工位」，通常写成纯函数。</p>
     </div>
     <div class="codeblock" style="margin:0"><div class="codetitle">节点类型</div><pre><code class="language-cpp">template &lt;class A, class B&gt;
 struct Action {
@@ -426,6 +455,21 @@ auto act = M::fromAbstractAction(new MyAction());</code></pre></div>
 
   <h3>④ on-order facility（按单设施）—— 带标签的「下单 → 响应」</h3>
   <p>普通流水线中数据单向流动。但有时需要「提出问题并获得对应回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。其接口如下：</p>
+  <figure style="margin:1rem 0">
+    <svg viewBox="0 0 320 150" role="img" aria-label="on-order facility：带标签的订单流入，带同样标签的响应流出，环里至少有一个 facility 即可成环">
+      <defs><marker id="fac-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+      <line x1="18" y1="60" x2="106" y2="60" stroke="currentColor" stroke-width="2" marker-end="url(#fac-arr)"></line>
+      <text x="52" y="50" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">订单 Key</text>
+      <polygon points="108,60 129,24 171,24 192,60 171,96 129,96" fill="var(--fac)" opacity=".16" stroke="var(--fac)" stroke-width="2"></polygon>
+      <text x="150" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">facility</text>
+      <text x="150" y="72" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">按单</text>
+      <line x1="194" y1="60" x2="290" y2="60" stroke="currentColor" stroke-width="2" marker-end="url(#fac-arr)"></line>
+      <text x="242" y="50" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">响应 KeyedData</text>
+      <path d="M171,96 C171,128 129,128 129,96" fill="none" stroke="var(--fac)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#fac-arr)"></path>
+      <text x="150" y="140" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">允许成环</text>
+    </svg>
+    <figcaption>on-order facility：带标签的订单流入，带同样标签的响应流出；环里至少有一个 facility 即可成环。</figcaption>
+  </figure>
   <div class="codeblock"><div class="codetitle">AbstractOnOrderFacility&lt;A, B&gt; —— A 是订单类型，B 是响应类型</div><pre><code class="language-cpp">template &lt;class A, class B&gt;
 class AbstractOnOrderFacility {
 public:
