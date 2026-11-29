@@ -1002,7 +1002,6 @@ if (paradigmTabs) {
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function animate(){
     requestAnimationFrame(animate);
-    if (!dragging && !reduceMotion) { rotY += 0.0022; applyCamera(); }
     if (!reduceMotion) {
       particles.forEach(function(p){
         var u = p.userData;
@@ -1153,7 +1152,6 @@ if (paradigmTabs) {
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function animate(){
     requestAnimationFrame(animate);
-    if (!dragging && !reduceMotion) { rotY += 0.0022; applyCamera(); }
     if (!reduceMotion) {
       particles.forEach(function(g){
         var u = g.userData;
