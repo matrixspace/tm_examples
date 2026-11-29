@@ -6,18 +6,20 @@
 
 用浏览器打开 [index.html](index.html)（单 HTML 页，含 three.js 3D 图、2D SVG 动画、交互式切换）。内容结构：
 
-1. 编程范式铺垫（数据流 + 函数式）
-2. 图 = 节点 + 边（三类核心节点）
-3. 节点细节（多进多出、on-order facility 按单设施）
-4. 图连接方式（命令式 vs 声明式）
-5. 运行模式（实时 RealTimeApp vs 回测 TopDownSinglePassIterationApp）
-6. 6 个配套示例指南
+1. 编程范式（程序 = 数据结构 + 算法；面向对象 / 函数式 / 数据流）
+2. 数据流图（TM Kit 把程序看成一张数据流图 + 3D 图）
+3. 程序结构（Environment / App 类型 / AppRunner / 节点与图）
+4. 节点类型（importer / exporter / action / on-order facility，含接口与 2D 图）
+5. 图连接方式（register / execute / connect / placeOrderWithFacility）
+6. 综合示例（贯穿回顾所有节点类型）
+7. 运行模式（实时 RealTimeApp vs 回测 TopDownSinglePassIterationApp）
+8. 7 个配套示例指南
 
 页面引用了 cdnjs 的 three.js / highlight.js（需联网加载）。
 
 ## 配套示例
 
-6 个单文件示例，每个对应教程的一节。示例都用**底层接口**（`M::liftPure` / `M::uniformSimpleImporter` / `M::simpleExporter` / `registerXxx` / `execute` / `connect` / `placeOrderWithFacility`）写就，不用 `DeclarativeGraph` / `GenericLift` 这些便捷接口（它们作为进阶内容在页面里另提）：
+7 个单文件示例，每个对应教程的一节。示例都用**底层接口**（`M::liftPure` / `M::uniformSimpleImporter` / `M::simpleExporter` / `registerXxx` / `execute` / `connect` / `placeOrderWithFacility`）写就，不用 `DeclarativeGraph` / `GenericLift` 这些便捷接口（它们作为进阶内容在页面里另提）：
 
 | 目录 | 演示内容 |
 |---|---|
@@ -27,6 +29,7 @@
 | `ex4_two_modes` | 同一份图，实时 / 回测两种模式 |
 | `ex5_multi_io` | 多输入（variant）/ 多输出（tuple / vector） |
 | `ex6_graphviz` | 用 Graphviz 输出 DOT 图 |
+| `ex7_all_nodes` | 综合回顾：一个图用上 importer / action / facility / exporter 所有节点 |
 
 ### 构建
 
@@ -40,7 +43,8 @@ ninja -C builddir_release -j4 \
   tutorial/ex3_connection_styles/ex3_connection_styles \
   tutorial/ex4_two_modes/ex4_two_modes \
   tutorial/ex5_multi_io/ex5_multi_io \
-  tutorial/ex6_graphviz/ex6_graphviz
+  tutorial/ex6_graphviz/ex6_graphviz \
+  tutorial/ex7_all_nodes/ex7_all_nodes
 ```
 
 ### 运行
@@ -55,4 +59,5 @@ cd builddir_release
 ./tutorial/ex4_two_modes/ex4_two_modes real_time                       # 实时：按挂钟时间
 ./tutorial/ex5_multi_io/ex5_multi_io multi_output                      # 或 tuple_output / multi_input
 ./tutorial/ex6_graphviz/ex6_graphviz                                   # 生成 ex6_graph.dot
+./tutorial/ex7_all_nodes/ex7_all_nodes                                 # 综合：订单 → 平方结果
 ```

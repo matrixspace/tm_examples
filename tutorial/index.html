@@ -166,6 +166,7 @@ li { margin-bottom: .3rem; }
       <a href="#first-program">程序结构</a>
       <a href="#nodes">节点类型</a>
       <a href="#connections">图连接</a>
+      <a href="#review">综合示例</a>
       <a href="#modes">运行模式</a>
       <a href="#examples">示例</a>
     </nav>
@@ -571,6 +572,77 @@ r.placeOrderWithFacility(
   </ul>
 </section>
 
+<section id="review">
+  <div class="eyebrow">贯穿回顾</div>
+  <h2>综合示例：一个图用上所有节点</h2>
+  <p>下面用一个完整的示例（对应 <code>ex7_all_nodes</code>）回顾前面讲过的所有节点与连接方式。数据沿这条流水线流动：<code>numbers</code>（importer）→ <code>double</code>（action）→ <code>makeOrder</code>（action）→ <code>square</code>（facility）→ <code>print</code>（exporter）。</p>
+
+  <figure style="margin:1rem 0">
+    <svg viewBox="0 0 700 110" role="img" aria-label="综合示例图：numbers 导入节点产出 int，double 动作翻倍，makeOrder 动作包装成 Key，square 按单设施求平方，print 导出节点打印">
+      <defs><marker id="rv-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+      <ellipse cx="70" cy="55" rx="50" ry="28" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
+      <text x="70" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">numbers</text>
+      <text x="70" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">importer</text>
+      <rect x="150" y="32" width="96" height="46" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="198" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">double</text>
+      <text x="198" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">action ×2</text>
+      <rect x="290" y="32" width="96" height="46" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="338" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">makeOrder</text>
+      <text x="338" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">action</text>
+      <polygon points="446,55 458,31 482,31 494,55 482,79 458,79" fill="var(--fac)" opacity=".16" stroke="var(--fac)" stroke-width="2"></polygon>
+      <text x="470" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">square</text>
+      <text x="470" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">facility</text>
+      <rect x="540" y="32" width="96" height="46" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+      <text x="588" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">print</text>
+      <text x="588" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">exporter</text>
+      <line x1="120" y1="55" x2="150" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
+      <text x="135" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">int</text>
+      <line x1="246" y1="55" x2="290" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
+      <text x="268" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">int</text>
+      <line x1="386" y1="55" x2="446" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
+      <text x="416" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">Key&lt;int&gt;</text>
+      <line x1="494" y1="55" x2="540" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
+      <text x="517" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">KeyedData</text>
+    </svg>
+    <figcaption>每个节点的形状与颜色对应其类型（椭圆=importer、圆角矩形=action、六边形=facility、矩形=exporter），边上的标签是该段边交换的数据类型。</figcaption>
+  </figure>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>节点</th><th>类型</th><th>作用</th><th>数据（进 → 出）</th></tr></thead>
+    <tbody>
+      <tr><td><code>numbers</code></td><td><span class="pill green">importer</span></td><td>每 500ms 产出一个递增整数</td><td>→ <code>int</code></td></tr>
+      <tr><td><code>double</code></td><td><span class="pill blue">action</span></td><td>翻倍</td><td><code>int</code> → <code>int</code></td></tr>
+      <tr><td><code>makeOrder</code></td><td><span class="pill blue">action</span></td><td>包装成带标签的订单</td><td><code>int</code> → <code>Key&lt;int&gt;</code></td></tr>
+      <tr><td><code>square</code></td><td><span class="pill magenta">facility</span></td><td>按单求平方</td><td><code>Key&lt;int&gt;</code> → <code>KeyedData&lt;int,int&gt;</code></td></tr>
+      <tr><td><code>print</code></td><td><span class="pill copper">exporter</span></td><td>打印订单与结果</td><td><code>KeyedData&lt;int,int&gt;</code> →</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>造节点 + 注册 + 连边</h3>
+  <div class="codeblock"><pre><code class="language-cpp">// 造节点
+auto numbers   = M::uniformSimpleImporter&lt;int&gt;(/* 每隔 500ms 产出一个递增整数 */);
+auto doubleIt  = M::liftPure&lt;int&gt;([](int x) { return x * 2; });              // action
+auto makeOrder = M::liftPure&lt;int&gt;([](int x) { return M::Key&lt;int&gt;(x); });   // action：int → Key&lt;int&gt;
+auto square    = M::liftPureOnOrderFacility&lt;int&gt;([](int o) { return o * o; }); // facility
+auto print     = M::simpleExporter&lt;M::KeyedData&lt;int,int&gt;&gt;(/* 打印订单 → 结果 */);
+
+// 注册（起名）
+r.registerImporter("numbers", numbers);
+r.registerAction("double", doubleIt);
+r.registerAction("makeOrder", makeOrder);
+r.registerOnOrderFacility("square", square);
+r.registerExporter("print", print);
+
+// 连边：action 链用 execute，facility 用 placeOrderWithFacility
+auto doubled = r.execute(doubleIt, r.importerAsSource(numbers));
+auto orders  = r.execute(makeOrder, std::move(doubled));
+r.placeOrderWithFacility(std::move(orders), square, r.exporterAsSink(print));</code></pre></div>
+
+  <div class="callout"><p><strong>回顾要点：</strong>① importer 是源头、exporter 是终点，action 是中间的变换，facility 是带标签的按单响应；② 数据在每条边上都有明确类型（本页开头的「数据结构」）；③ action 链用 <code>execute</code>，经过 facility 用 <code>placeOrderWithFacility</code>；④ 所有节点先 <code>registerXxx</code> 注册，再拿 source/sink 句柄连边。完整程序见 <code>tm_examples/tutorial/ex7_all_nodes/</code>。</p></div>
+
+  <p class="cmd">ninja -C builddir_release -j4 tutorial/ex7_all_nodes/ex7_all_nodes &amp;&amp; ./tutorial/ex7_all_nodes/ex7_all_nodes</p>
+</section>
+
 <section id="modes">
   <div class="eyebrow">运行模式</div>
   <h2>两种运行模式：数据是怎么被推动的</h2>
@@ -659,6 +731,7 @@ auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre>
     <div class="card example"><div class="num">4</div><div class="body"><h3>实时 vs 回测 · ex4_two_modes</h3><p>同一份模板化业务图，分别用 RealTimeApp 和 TopDownSinglePassIterationApp 跑。</p><p class="cmd">./tutorial/ex4_two_modes/ex4_two_modes top_down</p></div></div>
     <div class="card example"><div class="num">5</div><div class="body"><h3>多输入多输出 · ex5_multi_io</h3><p>多输入用 variant、多输出用 tuple / vector 的三种演示。</p><p class="cmd">./tutorial/ex5_multi_io/ex5_multi_io multi_input</p></div></div>
     <div class="card example"><div class="num">6</div><div class="body"><h3>Graphviz 出图 · ex6_graphviz</h3><p>把图输出成 DOT 文本，用 dot 工具渲染成图片。</p><p class="cmd">./tutorial/ex6_graphviz/ex6_graphviz &amp;&amp; dot -Tpng ex6_graph.dot -o ex6_graph.png</p></div></div>
+    <div class="card example"><div class="num">7</div><div class="body"><h3>综合回顾 · ex7_all_nodes</h3><p>一个图用上 importer / action / facility / exporter 所有节点类型。</p><p class="cmd">./tutorial/ex7_all_nodes/ex7_all_nodes</p></div></div>
   </div>
 </section>
 </main>
