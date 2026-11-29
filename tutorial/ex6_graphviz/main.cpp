@@ -9,7 +9,6 @@
 #include <tm_kit/infra/WithTimeData.hpp>
 #include <tm_kit/infra/RealTimeApp.hpp>
 #include <tm_kit/infra/Environments.hpp>
-#include <tm_kit/infra/DeclarativeGraph.hpp>
 
 #include <tm_kit/basic/SpdLoggingComponent.hpp>
 #include <tm_kit/basic/real_time_clock/ClockComponent.hpp>
@@ -31,14 +30,15 @@ int main() {
     Env env;
     R r(&env);
 
-    // 还是那个 numbers → doubleIt → print 的图
-    infra::DeclarativeGraph<R>("", {
-        {"numbers", M::constFirstPushImporter<int>(42)}
-        , {"doubleIt", M::liftPure<int>([](int x) { return x * 2; })}
-        , {"print", M::pureExporter<int>([](int &&d) { (void)d; })}
-        , {"numbers", "doubleIt"}
-        , {"doubleIt", "print"}
-    })(r);
+    // 还是那个 numbers → doubleIt → print 的图（低层 register + connect）
+    auto importer = M::constFirstPushImporter<int>(42);
+    auto doubleIt = M::liftPure<int>([](int x) { return x * 2; });
+    auto printer = M::pureExporter<int>([](int &&d) { (void)d; });
+
+    r.registerImporter("numbers", importer);
+    r.registerAction("doubleIt", doubleIt);
+    r.registerExporter("print", printer);
+    r.connect(r.execute(doubleIt, r.importerAsSource(importer)), r.exporterAsSink(printer));
 
     // 把图写成 DOT 文本（finalize 之前调用即可）
     std::ofstream ofs("ex6_graph.dot");

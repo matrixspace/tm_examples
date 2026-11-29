@@ -4,7 +4,7 @@
 //   实时模式：时间来自挂钟，多线程，图在后台持续跑
 //   回测模式：时间来自数据自带的时间戳，单线程，把整段历史数据跑一遍
 //
-// 下面的 runLogic<R> 用模板对 App 类型参数化，两种模式共用同一份图。
+// 下面的 runLogic<R> 用模板对 App 类型参数化，两种模式共用同一份图（低层 register+connect）。
 // 唯一的差别是数据源的时间窗口：实时用"现在"，回测用一段固定的历史时间。
 
 #include <tm_kit/infra/WithTimeData.hpp>
@@ -12,7 +12,6 @@
 #include <tm_kit/infra/TopDownSinglePassIterationApp.hpp>
 #include <tm_kit/infra/Environments.hpp>
 #include <tm_kit/infra/TerminationController.hpp>
-#include <tm_kit/infra/DeclarativeGraph.hpp>
 
 #include <tm_kit/basic/AppClockHelper.hpp>
 #include <tm_kit/basic/IntIDComponent.hpp>
@@ -50,19 +49,17 @@ void runLogic(
     // action：给每条数据加个前缀
     auto addPrefix = M::template liftPure<std::string>([](std::string s) { return "data: " + s; });
     // exporter：打印
-    auto print = [](typename M::template InnerData<std::string> &&s) {
-        std::ostringstream oss;
-        oss << s.timedData.value;
-        s.environment->log(infra::LogLevel::Info, oss.str());
-    };
+    auto print = M::template simpleExporter<std::string>(
+        [](typename M::template InnerData<std::string> &&s) {
+            std::ostringstream oss;
+            oss << s.timedData.value;
+            s.environment->log(infra::LogLevel::Info, oss.str());
+        });
 
-    infra::DeclarativeGraph<R>("", {
-        {"clock", importer}
-        , {"addPrefix", addPrefix}
-        , {"print", print}
-        , {"clock", "addPrefix"}
-        , {"addPrefix", "print"}
-    })(r);
+    r.registerImporter("clock", importer);
+    r.registerAction("addPrefix", addPrefix);
+    r.registerExporter("print", print);
+    r.connect(r.execute(addPrefix, r.importerAsSource(importer)), r.exporterAsSink(print));
 }
 
 // 实时模式：时间来自挂钟，数据窗口是"现在起 5 秒"。

@@ -237,25 +237,31 @@ int main() {
     Env env;     // 环境实例
     R r(&amp;env);  // AppRunner 持有一个环境的指针
 
-    // —— ④ 节点 + 图：用 DeclarativeGraph 一次性声明 ——
-    infra::DeclarativeGraph&lt;R&gt;("", {
-        // importer：每隔 500ms 产出一个递增整数
-        {"numbers", [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
+    // —— ④ 节点 + 图：造节点 → 注册 → 连边 ——
+    // importer：每隔 500ms 产出一个递增整数（回调返回"是否继续 + 数据包"）
+    auto importer = M::uniformSimpleImporter&lt;int&gt;(
+        [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
             static int n = 0;
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), (n++), false } } };
-        }}
-        // action：把输入 ×2
-        , {"doubleIt", M::liftPure&lt;int&gt;([](int x) { return x * 2; })}
-        // exporter：打印
-        , {"print", [](M::InnerData&lt;int&gt; &amp;&amp;x) {
-            std::ostringstream oss; oss &lt;&lt; "收到：" &lt;&lt; x.timedData.value;
-            x.environment-&gt;log(infra::LogLevel::Info, oss.str());
-        }}
-        // 两条边
-        , {"numbers", "doubleIt"}
-        , {"doubleIt", "print"}
-    })(r);
+        });
+    // action：把输入 ×2（liftPure 把普通函数提升成动作节点）
+    auto doubleIt = M::liftPure&lt;int&gt;([](int x) { return x * 2; });
+    // exporter：打印（simpleExporter 回调收到整个数据包）
+    auto printer = M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) {
+        std::ostringstream oss; oss &lt;&lt; "收到：" &lt;&lt; x.timedData.value;
+        x.environment-&gt;log(infra::LogLevel::Info, oss.str());
+    });
+
+    // 注册节点（起名，供出图/查找）
+    r.registerImporter("numbers", importer);
+    r.registerAction("doubleIt", doubleIt);
+    r.registerExporter("print", printer);
+    // 连边：importerAsSource 拿源头，execute 接 action，connect 接 exporter
+    r.connect(
+        r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
+        , r.exporterAsSink(printer)                          // doubleIt → print
+    );
 
     r.finalize();       // 校验图、启动图
     // 实时模式下 finalize() 立即返回，用 terminationController 阻塞 3 秒
@@ -289,7 +295,7 @@ class Environment : public virtual Components... { ... };</code></pre></div>
   <p>它只做两件事：①提供所有「造节点」的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，同一份代码换个 <code>M</code> 就换一套执行语义。</p>
 
   <h3>③ AppRunner：组图中枢</h3>
-  <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>DeclarativeGraph&lt;R&gt;(…)(r)</code> 就是在向 <code>r</code> 里注册节点和边；<code>r.finalize()</code> 校验并启动整张图。</p>
+  <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>registerImporter/registerAction/registerExporter</code> 在注册节点、<code>execute/connect</code> 在连边；<code>r.finalize()</code> 校验并启动整张图。</p>
 
   <h3>④ 数据是什么样子的：WithTime / InnerData / Key</h3>
   <p>在图上流动的，不是裸的 <code>int</code>，而是<strong>带着时间戳的数据包</strong>：</p>
@@ -330,7 +336,8 @@ template &lt;class T&gt; struct Importer { using DataType = T; … };</code></pr
   </div>
   <p style="margin-top:.8rem">创建一个 importer 的常见方式：</p>
   <div class="codeblock"><pre><code class="language-cpp">M::constFirstPushImporter&lt;int&gt;(42);        // 启动时推一个常量，然后结束
-M::simpleImporter&lt;int&gt;([](Env *env){ … }); // 自定义：在回调里调用 publish
+M::uniformSimpleImporter&lt;int&gt;(             // 用 lambda 造 importer
+    [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; { … });  // 返回 (是否继续, 数据包)
 // 或直接继承 AbstractImporter&lt;int&gt;，实现 start()，在 start() 里调 publish</code></pre></div>
 
   <h3>② exporter（导出节点）—— 只进不出</h3>
@@ -445,35 +452,27 @@ class AbstractIntegratedVIEOnOrderFacility
     </tbody>
   </table></div>
 
-  <p>同一个图，可以「命令式」一步步接，也可以「声明式」一次性画出——结果完全等价。点击切换看两种写法：</p>
-  <div class="tabs" role="tablist">
-    <button id="tab-imperative" class="active" role="tab">命令式 imperative</button>
-    <button id="tab-declarative" role="tab">声明式 declarative</button>
-  </div>
-  <div class="codeblock" id="panel-imperative"><pre><code class="language-cpp">// 命令式：像接线一样一步步来
-auto importer = M::constFirstPushImporter&lt;int&gt;(42);   // 推一个常量
-auto doubleIt = M::liftPure&lt;int&gt;([](int x) { return x * 2; });
-auto printer  = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { /* 打印 */ });
+  <p>低层的连接方式是把「注册」和「连边」分成两步——先给每个节点起名注册，再拿 source/sink 句柄连边：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// ① 注册（给节点起名）
+r.registerImporter("numbers", importer);
+r.registerAction("doubleIt", doubleIt);
+r.registerExporter("print", printer);
 
-// importItem 得到源头，execute 接上动作得到新源头，exporterAsSink 得到去向
-auto src = r.execute("doubleIt", doubleIt, r.importItem("numbers", importer));
-r.connect(std::move(src), r.exporterAsSink("print", printer));</code></pre></div>
-  <div class="codeblock" id="panel-declarative" hidden><pre><code class="language-cpp">// 声明式：一次性列出 { 节点集合, 边集合 }
-infra::DeclarativeGraph&lt;R&gt;("", {
-    {"numbers", importer}       // 节点
-    , {"doubleIt", doubleIt}    // 节点
-    , {"print", printer}        // 节点
-    , {"numbers", "doubleIt"}   // 边：numbers → doubleIt
-    , {"doubleIt", "print"}     // 边：doubleIt → print
-})(r);</code></pre></div>
+// ② 连边（无名句柄会按已注册的名字查找）
+r.connect(
+    r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
+    , r.exporterAsSink(printer)                          // doubleIt → print
+);</code></pre></div>
+  <p>注意一个常见坑：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
+  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/execute/connect 上。初学者建议先熟悉底层接口，再回头用便捷接口。</p></div>
 
-  <p>facility 的接法稍有不同——订单源经过 facility 再出去，用<strong>三段式边</strong>，中间穿过 facility：</p>
-  <div class="codeblock"><pre><code class="language-cpp">infra::DeclarativeGraph&lt;R&gt;("", {
-    {"orders", ordersImporter}      // 产出 Key&lt;int&gt; 的订单
-    , {"facility", facility}        // 按单设施节点
-    , {"print", printExporter}      // 收 KeyedData&lt;int,int&gt; 的响应
-    , {"orders", "facility", "print"}  // 三段式：订单 → facility → 响应
-})(r);</code></pre></div>
+  <p>facility 的接法稍有不同——订单源经过 facility 再出去，用 <code>placeOrderWithFacility</code> 一条龙接好：</p>
+  <div class="codeblock"><pre><code class="language-cpp">r.registerOnOrderFacility("facility", facility);
+r.placeOrderWithFacility(
+    r.importerAsSource(ordersImporter)   // Source&lt;Key&lt;int&gt;&gt;：订单
+    , facility                           // 按单设施
+    , r.exporterAsSink(printer)          // Sink&lt;KeyedData&lt;int,int&gt;&gt;：响应
+);</code></pre></div>
 
   <h3>连完之后：校验、出图、启动</h3>
   <ul>
@@ -533,10 +532,11 @@ public:
 };
 auto imp = M::importer(new MySource());
 
-// 路 2：直接用工厂 / lambda（声明式图里最常用）
-{"numbers", [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
-    return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), 42, false } } };
-}}  // 返回 (是否还有数据, 数据包)
+// 路 2：用 uniformSimpleImporter 工厂 + lambda
+auto imp = M::uniformSimpleImporter&lt;int&gt;(
+    [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
+        return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), 42, false } } };
+    });  // 返回 (是否继续, 数据包)
 
 // 时钟驱动：AppClockHelper 按 App 类型自动挑实时钟/回测钟
 auto imp = basic::AppClockHelper&lt;M&gt;::Importer
@@ -566,7 +566,7 @@ auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre>
   <div class="grid" style="margin-top:1.2rem">
     <div class="card example"><div class="num">1</div><div class="body"><h3>hello 流水线 · ex1_hello_pipeline</h3><p>最小数据流：importer → action（×2）→ exporter。本页「第一个程序」就是它。</p><p class="cmd">./tutorial/ex1_hello_pipeline/ex1_hello_pipeline</p></div></div>
     <div class="card example"><div class="num">2</div><div class="body"><h3>按单设施 · ex2_on_order_facility</h3><p>带标签的「下单 → 响应」，展示 on-order facility 与 Key/KeyedData。</p><p class="cmd">./tutorial/ex2_on_order_facility/ex2_on_order_facility</p></div></div>
-    <div class="card example"><div class="num">3</div><div class="body"><h3>两种连接写法 · ex3_connection_styles</h3><p>同一个图，命令式与声明式各写一遍，证明等价。</p><p class="cmd">./tutorial/ex3_connection_styles/ex3_connection_styles declarative</p></div></div>
+    <div class="card example"><div class="num">3</div><div class="body"><h3>连接与分支 · ex3_connection_styles</h3><p>一个 source 接多个下游，演示 source.clone() 的用法。</p><p class="cmd">./tutorial/ex3_connection_styles/ex3_connection_styles</p></div></div>
     <div class="card example"><div class="num">4</div><div class="body"><h3>实时 vs 回测 · ex4_two_modes</h3><p>同一份模板化业务图，分别用 RealTimeApp 和 TopDownSinglePassIterationApp 跑。</p><p class="cmd">./tutorial/ex4_two_modes/ex4_two_modes top_down</p></div></div>
     <div class="card example"><div class="num">5</div><div class="body"><h3>多输入多输出 · ex5_multi_io</h3><p>多输入用 variant、多输出用 tuple / vector 的三种演示。</p><p class="cmd">./tutorial/ex5_multi_io/ex5_multi_io multi_input</p></div></div>
     <div class="card example"><div class="num">6</div><div class="body"><h3>Graphviz 出图 · ex6_graphviz</h3><p>把图输出成 DOT 文本，用 dot 工具渲染成图片。</p><p class="cmd">./tutorial/ex6_graphviz/ex6_graphviz &amp;&amp; dot -Tpng ex6_graph.dot -o ex6_graph.png</p></div></div>
@@ -594,20 +594,6 @@ if (paradigmGrid) {
   });
   paradigmGrid.querySelector('.paradigm[data-p="dataflow"]').classList.add('active');
 }
-
-var tabImperative = document.getElementById('tab-imperative');
-var tabDeclarative = document.getElementById('tab-declarative');
-var panelImperative = document.getElementById('panel-imperative');
-var panelDeclarative = document.getElementById('panel-declarative');
-function setTab(which){
-  var imp = (which === 'imperative');
-  tabImperative.classList.toggle('active', imp);
-  tabDeclarative.classList.toggle('active', !imp);
-  panelImperative.hidden = !imp;
-  panelDeclarative.hidden = imp;
-}
-if (tabImperative) { tabImperative.addEventListener('click', function(){ setTab('imperative'); }); }
-if (tabDeclarative) { tabDeclarative.addEventListener('click', function(){ setTab('declarative'); }); }
 </script>
 <script>
 (function(){

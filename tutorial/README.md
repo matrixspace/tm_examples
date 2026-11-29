@@ -17,13 +17,13 @@
 
 ## 配套示例
 
-6 个单文件示例，每个对应教程的一节：
+6 个单文件示例，每个对应教程的一节。示例都用**底层接口**（`M::liftPure` / `M::uniformSimpleImporter` / `M::simpleExporter` / `registerXxx` / `execute` / `connect` / `placeOrderWithFacility`）写就，不用 `DeclarativeGraph` / `GenericLift` 这些便捷接口（它们作为进阶内容在页面里另提）：
 
 | 目录 | 演示内容 |
 |---|---|
-| `ex1_hello_pipeline` | 最小流水线：importer → action → exporter |
-| `ex2_on_order_facility` | 按单设施：带标签的"下单 → 响应" |
-| `ex3_connection_styles` | 命令式与声明式两种连接写法 |
+| `ex1_hello_pipeline` | 最小流水线：importer → action → exporter（造节点/注册/连边三步） |
+| `ex2_on_order_facility` | 按单设施：带标签的"下单 → 响应"（liftPureOnOrderFacility + placeOrderWithFacility） |
+| `ex3_connection_styles` | 连接与分支：一个 source 接多个下游（source.clone） |
 | `ex4_two_modes` | 同一份图，实时 / 回测两种模式 |
 | `ex5_multi_io` | 多输入（variant）/ 多输出（tuple / vector） |
 | `ex6_graphviz` | 用 Graphviz 输出 DOT 图 |
@@ -50,8 +50,7 @@ cd builddir_release
 
 ./tutorial/ex1_hello_pipeline/ex1_hello_pipeline                       # 跑 3 秒，观察 0,2,4,6,8…
 ./tutorial/ex2_on_order_facility/ex2_on_order_facility                 # 观察订单→平方结果
-./tutorial/ex3_connection_styles/ex3_connection_styles declarative      # 结果：84
-./tutorial/ex3_connection_styles/ex3_connection_styles imperative       # 结果：84
+./tutorial/ex3_connection_styles/ex3_connection_styles                    # 分支：×2=84、×3=126
 ./tutorial/ex4_two_modes/ex4_two_modes top_down                        # 回测：6 条历史时间戳
 ./tutorial/ex4_two_modes/ex4_two_modes real_time                       # 实时：按挂钟时间
 ./tutorial/ex5_multi_io/ex5_multi_io multi_output                      # 或 tuple_output / multi_input
