@@ -435,12 +435,79 @@ struct Action {
     …
 };</code></pre></div>
   </div>
-  <p style="margin-top:.8rem">action 最常用的是 <strong>lift（提升）</strong> 把普通函数包装成节点：</p>
-  <div class="codeblock"><pre><code class="language-cpp">M::liftPure&lt;A&gt;(f)     // 输入 A，必定产出一个 B = f(A)
-M::liftMaybe&lt;A&gt;(f)    // 输入 A，可能不产出（返回 std::optional）
-M::liftMulti&lt;A&gt;(f)    // 输入 A，产出多个（返回容器，下游逐条收）
-M::kleisli&lt;A&gt;(f)      // 直接操作 InnerData&lt;A&gt;，可控制输出时间/是否产出
-M::enhancedMaybe&lt;A&gt;(f)// f 额外收到时间戳：f(time_point, A)</code></pre></div>
+  <h4 style="margin-top:1.4rem">action 的几种 lift（按输出形态区分）</h4>
+  <div class="grid cols-2">
+    <div class="card">
+      <h4 style="margin-top:0">liftPure —— 必定产出一个</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 84" role="img" aria-label="liftPure：输入一个，必定输出一个">
+          <defs><marker id="lp-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="42" x2="66" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lp-arr)"></line>
+          <text x="42" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="18" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="45" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure</text>
+          <line x1="158" y1="42" x2="214" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lp-arr)"></line>
+          <text x="186" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">必产出 1 个</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">输入 A，<strong>必定</strong>产出一个 B = f(A)。输出边是<strong>实线</strong>。</p>
+      <p style="margin:0"><code>M::liftPure&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">liftMaybe —— 可能产出、也可能不产出</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 84" role="img" aria-label="liftMaybe：输入一个，输出可选，可能没有输出">
+          <defs><marker id="lm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="42" x2="66" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lm-arr)"></line>
+          <text x="42" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="18" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="45" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftMaybe</text>
+          <line x1="158" y1="42" x2="214" y2="42" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#lm-arr)"></line>
+          <text x="186" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">可能不产出</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">返回 <code>std::optional</code>，可能不产出。<strong>虚线</strong>表示输出可选。</p>
+      <p style="margin:0"><code>M::liftMaybe&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">liftMulti —— 一次产出多个</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 90" role="img" aria-label="liftMulti：输入一个，一次产出多个">
+          <defs><marker id="lmu-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="45" x2="66" y2="45" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <text x="42" y="36" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="21" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftMulti</text>
+          <line x1="158" y1="45" x2="214" y2="25" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <line x1="158" y1="45" x2="214" y2="45" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <line x1="158" y1="45" x2="214" y2="65" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <text x="192" y="18" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">N 个</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">返回容器（如 <code>std::vector</code>），一次产出多个，下游<strong>逐条</strong>收到。</p>
+      <p style="margin:0"><code>M::liftMulti&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">输出 std::variant —— 按类型分路</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 280 96" role="img" aria-label="输出 variant 的 action：一个 tuple 输入，拆成 variant，按类型分到两路">
+          <defs><marker id="var-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="16" y1="48" x2="58" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="36" y="39" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">tuple</text>
+          <rect x="58" y="24" width="104" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="110" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">dispatchTuple</text>
+          <text x="110" y="60" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">variant</text>
+          <line x1="162" y1="48" x2="218" y2="32" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="212" y="26" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 0</text>
+          <line x1="162" y1="48" x2="218" y2="64" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="212" y="80" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 1</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">输出是 <code>std::variant</code>（如 <code>dispatchTupleAction</code> 把 tuple 拆成 variant），下游按类型接到不同分支。</p>
+      <p style="margin:0"><code>M::dispatchTupleAction&lt;A,B&gt;()</code></p>
+    </div>
+  </div>
+  <p style="margin-top:.6rem;font-size:.9rem">此外还有 <code>kleisli&lt;A&gt;(f)</code>（直接操作数据包，可控制输出时间/是否产出）、<code>enhancedMaybe&lt;A&gt;(f)</code>（f 额外收到时间戳）等更高级的形态。</p>
   <p>需要自定义状态或复杂生命周期时，action 也可以<strong>直接继承 <code>M::AbstractAction&lt;A,B&gt;</code></strong>，实现 <code>handle</code> 处理输入、用 <code>publish</code> 产出，再通过 <code>M::fromAbstractAction</code> 接入：</p>
   <div class="codeblock"><pre><code class="language-cpp">class MyAction : public M::AbstractAction&lt;int, int&gt; {
 public:
