@@ -39,6 +39,7 @@
   - 后续修订（用户纠错+补充）：①「输出 std::variant」卡片不再用 `dispatchTupleAction` 举例（那是实现特定功能的接口），改为说明输出 variant 的接口仍是 `liftPure`/`liftMaybe`/`liftMulti`，只是 `f(A)` 的返回值是 `std::variant`（配图与代码同步更新）；② 新增「多输入：N 输入 lift」小节——多输入建模成 `std::variant`，对应带数字后缀的 lift（`liftPure2`/`liftMaybe2`/`kleisli2`，后缀=输入路数，最高 20），配两路输入汇入一张 2D 图、`liftPure2` + `std::visit` 代码示例，以及「多次 execute 把多个 source 接到同一 action」的连接方式。
   - 后续修订（用户要求）：图连接章节改用最底层的 `connect(source, sink)` + `actionAsSource`/`actionAsSink`/`importerAsSource`/`exporterAsSink` 讲解，`execute`/`importItem`/`exportItem` 作为便捷接口顺带介绍（接口表加「层次」列，补一段说明 `execute` = connect(source, actionAsSink) 后返回 actionAsSource）。同步更新「第一个程序」、综合示例章节的连边代码，以及 ex1/ex3/ex4/ex5/ex6/ex7 示例程序（改用 `connect` + `actionAsSource`/`actionAsSink`；ex5 multi_input 仍用 `execute` 接多输入 variant），全部重新编译运行验证通过。
   - 后续修订（用户要求）：图连接章节把「注册」和「连接」拆成两个独立小节——「第一步：注册节点（起名）」（registerImporter/registerAction/registerExporter/registerOnOrderFacility，强调只是登记、还没连边）与「第二步：连接（连边）」（connect + 句柄、execute 便捷、Source 只 move 一次、placeOrderWithFacility），接口表移到两小节之后作「接口速查」。
+  - 后续修订（用户要求）：「第二步：连接」内部再按三步讲解——① `Source<T>`/`Sink<T>` 的句柄结构（记住类型 T、`clone()`、`registeredNodeName()`，Source 只能 move 一次）；② 节点如何转换成句柄（`importerAsSource`/`actionAsSource`/`actionAsSink`/`exporterAsSink`）；③ 用 `connect(source, sink)` 连成边（类型不匹配编译期报错）。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。

@@ -630,9 +630,33 @@ r.registerExporter("print", printer);          // 注册 exporter，起名 "prin
 r.registerOnOrderFacility("square", square);   // 注册 facility，起名 "square"</code></pre></div>
 
   <h3>第二步：连接（连边）</h3>
-  <p>连接用最底层的 <code>connect(source, sink)</code>：先拿 <code>Source</code> / <code>Sink</code> 句柄，再逐条连边：</p>
-  <div class="codeblock"><pre><code class="language-cpp">// importerAsSource 拿 importer 的输出端，actionAsSink/actionAsSource 拿 action 的输入/输出端
-r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+
+  <h4>① Source&lt;T&gt; 与 Sink&lt;T&gt;：连接用的句柄</h4>
+  <p>连边之前先认识两个句柄类型。它们不持有节点本身，只是指向节点某一端的「接头」，各自记住所连边的数据类型：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// Source&lt;T&gt;：某个节点的"输出端"句柄
+class Source {
+    using TheDataTypeOfThisSource = T;   // 这条边上流动的数据类型
+    Source clone() const;                // 复制一份（接多个下游时用）
+    std::string registeredNodeName();    // 产出节点的名字
+};  // 注意：只能 std::move 一次，要复用先 clone()
+
+// Sink&lt;T&gt;：某个节点的"输入端"句柄
+class Sink {
+    using TheDataTypeOfThisSink = T;     // 这条边上流动的数据类型
+    std::string registeredNodeName();    // 接收节点的名字
+};</code></pre></div>
+  <p>两者类型必须一致才能连：<code>connect(Source&lt;T&gt;, Sink&lt;T&gt;)</code>。类型不匹配会在编译期报错。</p>
+
+  <h4>② 把节点转换成 Source / Sink</h4>
+  <p><code>AppRunner</code> 提供四个接口，把<strong>已注册</strong>的节点转换成句柄：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto out = r.importerAsSource(importer);   // importer → Source&lt;T&gt;（它的输出端）
+auto as  = r.actionAsSource(doubleIt);     // action   → Source&lt;B&gt;（它的输出端）
+auto ak  = r.actionAsSink(doubleIt);       // action   → Sink&lt;A&gt;（它的输入端）
+auto in  = r.exporterAsSink(printer);      // exporter → Sink&lt;T&gt;（它的输入端）</code></pre></div>
+
+  <h4>③ 用 connect 连成边</h4>
+  <p>拿到两端的句柄后，用最底层的 <code>connect</code> 连成一条边：</p>
+  <div class="codeblock"><pre><code class="language-cpp">r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
 r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
   <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
   <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
