@@ -59,8 +59,12 @@ void runLogic(
     r.registerImporter("clock", importer);
     r.registerAction("addPrefix", addPrefix);
     r.registerExporter("print", print);
-    r.connect(r.importerAsSource(importer), r.actionAsSink(addPrefix));
-    r.connect(r.actionAsSource(addPrefix), r.exporterAsSink(print));
+    auto clockSrc  = r.importerAsSource(importer);   // 转成 Source（clock 的输出端）
+    auto prefixIn  = r.actionAsSink(addPrefix);      // 转成 Sink（addPrefix 的输入端）
+    auto prefixOut = r.actionAsSource(addPrefix);    // 转成 Source（addPrefix 的输出端）
+    auto printIn   = r.exporterAsSink(print);        // 转成 Sink（print 的输入端）
+    r.connect(std::move(clockSrc), prefixIn);
+    r.connect(std::move(prefixOut), printIn);
 }
 
 // 实时模式：时间来自挂钟，数据窗口是"现在起 5 秒"。

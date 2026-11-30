@@ -38,8 +38,12 @@ int main() {
     r.registerImporter("numbers", importer);
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
-    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));
-    r.connect(r.actionAsSource(doubleIt), r.exporterAsSink(printer));
+    auto numbersSrc = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+    auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（doubleIt 的输入端）
+    auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（doubleIt 的输出端）
+    auto printIn    = r.exporterAsSink(printer);      // 转成 Sink（print 的输入端）
+    r.connect(std::move(numbersSrc), doubleIn);
+    r.connect(std::move(doubleOut), printIn);
 
     // 把图写成 DOT 文本（finalize 之前调用即可）
     std::ofstream ofs("ex6_graph.dot");

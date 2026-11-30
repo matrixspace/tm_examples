@@ -44,6 +44,7 @@
   - 后续修订（用户要求）：action 章节按「输入/输出形式」重组——标题改为「action 的 lift：按输入/输出形式区分」，先讲输入维度（单输入 A vs 多输入 variant + 数字后缀），再看输出形式四卡（liftPure 必产出 / liftMaybe 可能不产出 / liftMulti 输出多个 / liftPure 返回 variant）；原在节点章节末尾的「多输入：N 输入 lift」整段移入 action 章节（4 张输出卡之后），末尾「多进多出怎么建模」表保留作速查。
   - 后续修订（用户要求）：把四种输出形式的展示方式统一成与「多输入」一致的整块风格——原 2 列卡片网格改为逐块的「h4 标题 + 段落说明 + 带 figcaption 的 figure + codeblock 代码」，四块（liftPure/liftMaybe/liftMulti/输出 variant）与「多输入：N 输入 lift」视觉一致。
   - 后续修订（用户要求）：调整页面元素样式使结构更清晰——h2 标题加 accent 下划线（::after 短横条）标记章节、h3 子标题用 accent 色区分、代码块加 accent 左边条、表格表头加 accent 底色、章节上下间距加大（2.2→2.6rem）。
+  - 后续修订（用户要求）：把 `r.connect(r.importerAsSource(x), r.actionAsSink(y))` 这类内联写法改成「先转成 Source/Sink 句柄存变量、再单独 connect」两步（HTML 四处讲解代码 + ex1/ex3/ex4/ex5/ex6/ex7 示例程序全部同步），全部重新编译运行验证通过。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。

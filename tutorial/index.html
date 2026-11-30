@@ -293,9 +293,13 @@ int main() {
     r.registerImporter("numbers", importer);
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
-    // 连边：connect(上游输出, 下游输入)
-    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
-    r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print
+    // 连边：先转成 Source / Sink 句柄，再 connect
+    auto numbersSrc = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+    auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（doubleIt 的输入端）
+    auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（doubleIt 的输出端）
+    auto printIn    = r.exporterAsSink(printer);      // 转成 Sink（print 的输入端）
+    r.connect(std::move(numbersSrc), doubleIn);       // numbers → doubleIt
+    r.connect(std::move(doubleOut), printIn);         // doubleIt → print
 
     r.finalize();       // 校验图、启动图
     // 实时模式下 finalize() 立即返回，用 terminationController 阻塞 3 秒
@@ -656,8 +660,14 @@ auto in  = r.exporterAsSink(printer);      // exporter → Sink&lt;T&gt;（它�
 
   <h4>③ 用 connect 连成边</h4>
   <p>拿到两端的句柄后，用最底层的 <code>connect</code> 连成一条边：</p>
-  <div class="codeblock"><pre><code class="language-cpp">r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
-r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
+  <div class="codeblock"><pre><code class="language-cpp">// 先转成 Source / Sink 句柄
+auto numbersSrc = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（doubleIt 的输入端）
+auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（doubleIt 的输出端）
+auto printIn    = r.exporterAsSink(printer);      // 转成 Sink（print 的输入端）
+// 再 connect
+r.connect(std::move(numbersSrc), doubleIn);       // numbers → doubleIt
+r.connect(std::move(doubleOut), printIn);         // doubleIt → print</code></pre></div>
   <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
   <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
 auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
@@ -776,10 +786,16 @@ r.registerAction("makeOrder", makeOrder);
 r.registerOnOrderFacility("square", square);
 r.registerExporter("print", print);
 
-// 连边：connect(上游输出, 下游输入)；经过 facility 用 placeOrderWithFacility
-r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));    // numbers → double
-r.connect(r.actionAsSource(doubleIt),   r.actionAsSink(makeOrder));  // double → makeOrder
-r.placeOrderWithFacility(r.actionAsSource(makeOrder), square, r.exporterAsSink(print));  // makeOrder → square → print</code></pre></div>
+// 连边：先转成 Source / Sink 句柄，再 connect；经过 facility 用 placeOrderWithFacility
+auto numbersSrc = r.importerAsSource(numbers);    // 转成 Source（numbers 的输出端）
+auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（double 的输入端）
+auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（double 的输出端）
+auto orderIn    = r.actionAsSink(makeOrder);      // 转成 Sink（makeOrder 的输入端）
+r.connect(std::move(numbersSrc), doubleIn);       // numbers → double
+r.connect(std::move(doubleOut), orderIn);         // double → makeOrder
+auto orderOut = r.actionAsSource(makeOrder);      // 转成 Source（makeOrder 的输出端）
+auto printIn  = r.exporterAsSink(print);          // 转成 Sink（print 的输入端）
+r.placeOrderWithFacility(std::move(orderOut), square, printIn);   // makeOrder → square → print</code></pre></div>
 
   <details class="codeblock">
     <summary>完整源码（ex7_all_nodes/main.cpp）</summary>
@@ -839,10 +855,16 @@ int main() {
     r.registerOnOrderFacility("square", square);
     r.registerExporter("print", print);
 
-    // 连边：numbers → double → makeOrder → square(facility) → print
-    r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));
-    r.connect(r.actionAsSource(doubleIt), r.actionAsSink(makeOrder));
-    r.placeOrderWithFacility(r.actionAsSource(makeOrder), square, r.exporterAsSink(print));
+    // 连边：先转成 Source / Sink 句柄，再 connect；经过 facility 用 placeOrderWithFacility
+    auto numbersSrc = r.importerAsSource(numbers);
+    auto doubleIn   = r.actionAsSink(doubleIt);
+    auto doubleOut  = r.actionAsSource(doubleIt);
+    auto orderIn    = r.actionAsSink(makeOrder);
+    r.connect(std::move(numbersSrc), doubleIn);
+    r.connect(std::move(doubleOut), orderIn);
+    auto orderOut = r.actionAsSource(makeOrder);
+    auto printIn  = r.exporterAsSink(print);
+    r.placeOrderWithFacility(std::move(orderOut), square, printIn);
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(3) });

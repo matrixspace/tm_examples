@@ -50,8 +50,12 @@ void runMultiOutput() {
     r.registerImporter("numbers", importer);
     r.registerAction("expand", expand);
     r.registerExporter("print", print);
-    r.connect(r.importerAsSource(importer), r.actionAsSink(expand));
-    r.connect(r.actionAsSource(expand), r.exporterAsSink(print));
+    auto numSrc    = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+    auto expandIn  = r.actionAsSink(expand);         // 转成 Sink（expand 的输入端）
+    auto expandOut = r.actionAsSource(expand);       // 转成 Source（expand 的输出端）
+    auto printIn   = r.exporterAsSink(print);        // 转成 Sink（print 的输入端）
+    r.connect(std::move(numSrc), expandIn);
+    r.connect(std::move(expandOut), printIn);
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(2) });
@@ -73,7 +77,9 @@ void runTupleOutput() {
 
     r.registerImporter("tuple", importer);
     r.registerExporter("print", print);
-    r.connect(r.importerAsSource(importer), r.exporterAsSink(print));
+    auto tupleSrc = r.importerAsSource(importer);   // 转成 Source（tuple 的输出端）
+    auto printIn  = r.exporterAsSink(print);        // 转成 Sink（print 的输入端）
+    r.connect(std::move(tupleSrc), printIn);
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(2) });

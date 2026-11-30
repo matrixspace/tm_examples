@@ -3,7 +3,7 @@
 // 这是 TM Kit 数据流图的"hello world"。它用最底层的接口，一步步展示：
 //   ① 造节点：M::uniformSimpleImporter / M::liftPure / M::simpleExporter
 //   ② 注册节点：r.registerImporter / r.registerAction / r.registerExporter
-//   ③ 连边：r.execute（接 action）、r.connect（接 exporter）
+//   ③ 连边：先转成 Source / Sink 句柄，再 r.connect
 //   ④ 启动：r.finalize() + terminationController
 //
 // 数据沿"边"从上游流向下游：numbers → doubleIt → print
@@ -56,9 +56,13 @@ int main() {
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
 
-    // ③ 连边：connect(上游输出, 下游输入)
-    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
-    r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print
+    // ③ 连边：先转成 Source / Sink 句柄，再 connect
+    auto numbersSrc = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+    auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（doubleIt 的输入端）
+    auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（doubleIt 的输出端）
+    auto printIn    = r.exporterAsSink(printer);      // 转成 Sink（print 的输入端）
+    r.connect(std::move(numbersSrc), doubleIn);       // numbers → doubleIt
+    r.connect(std::move(doubleOut), printIn);         // doubleIt → print
 
     // ④ 校验图、启动图
     r.finalize();

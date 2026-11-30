@@ -49,12 +49,19 @@ int main() {
     r.registerExporter("print3", print3);
 
     // ③ 连边：numbers 一个 source 接两个下游。
-    auto src = r.importerAsSource(importer);          // 拿 source
+    // ③ 连边：先转成 Source / Sink 句柄，再 connect
+    auto src  = r.importerAsSource(importer);   // 转成 Source（numbers 的输出端）
+    auto dIn  = r.actionAsSink(doubleIt);       // 转成 Sink（doubleIt 的输入端）
+    auto dOut = r.actionAsSource(doubleIt);     // 转成 Source（doubleIt 的输出端）
+    auto p2   = r.exporterAsSink(print2);       // 转成 Sink（print2 的输入端）
+    auto tIn  = r.actionAsSink(tripleIt);       // 转成 Sink（tripleIt 的输入端）
+    auto tOut = r.actionAsSource(tripleIt);     // 转成 Source（tripleIt 的输出端）
+    auto p3   = r.exporterAsSink(print3);       // 转成 Sink（print3 的输入端）
     // 分支一用 clone()（源还能再用），分支二用 std::move（最后一次用掉源）
-    r.connect(src.clone(), r.actionAsSink(doubleIt));
-    r.connect(r.actionAsSource(doubleIt), r.exporterAsSink(print2));
-    r.connect(std::move(src), r.actionAsSink(tripleIt));
-    r.connect(r.actionAsSource(tripleIt), r.exporterAsSink(print3));
+    r.connect(src.clone(), dIn);
+    r.connect(std::move(dOut), p2);
+    r.connect(std::move(src), tIn);
+    r.connect(std::move(tOut), p3);
 
     // ④ 校验、启动
     r.finalize();

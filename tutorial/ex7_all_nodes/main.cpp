@@ -65,13 +65,19 @@ int main() {
     r.registerOnOrderFacility("square", square);
     r.registerExporter("print", print);
 
-    // 连边：numbers → double → makeOrder → square(facility) → print
-    r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));    // action 的边
-    r.connect(r.actionAsSource(doubleIt), r.actionAsSink(makeOrder));    // action 的边
-    r.placeOrderWithFacility(                                           // facility
-        r.actionAsSource(makeOrder)                                     // 订单源
-        , square                                                        // 按单设施
-        , r.exporterAsSink(print)                                       // 响应去向
+    // 连边：先转成 Source / Sink 句柄，再 connect；经过 facility 用 placeOrderWithFacility
+    auto numbersSrc = r.importerAsSource(numbers);   // 转成 Source（numbers 的输出端）
+    auto doubleIn   = r.actionAsSink(doubleIt);      // 转成 Sink（double 的输入端）
+    auto doubleOut  = r.actionAsSource(doubleIt);    // 转成 Source（double 的输出端）
+    auto orderIn    = r.actionAsSink(makeOrder);     // 转成 Sink（makeOrder 的输入端）
+    r.connect(std::move(numbersSrc), doubleIn);      // numbers → double
+    r.connect(std::move(doubleOut), orderIn);        // double → makeOrder
+    auto orderOut = r.actionAsSource(makeOrder);     // 转成 Source（makeOrder 的输出端）
+    auto printIn  = r.exporterAsSink(print);         // 转成 Sink（print 的输入端）
+    r.placeOrderWithFacility(                        // facility
+        std::move(orderOut)                          // 订单源
+        , square                                     // 按单设施
+        , printIn                                    // 响应去向
     );
 
     r.finalize();
