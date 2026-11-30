@@ -662,6 +662,20 @@ r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt
   <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
 auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
 r.connect(std::move(src), r.exporterAsSink(printer));           // doubleIt → print</code></pre></div>
+
+  <h4>④ 多输入 / 多输出节点的连接</h4>
+  <p>前面都是「一个输入、一个输出」的节点。多输入/多输出节点的输入端或输出端是 <code>std::variant</code>，连接方式稍有不同。</p>
+  <p><strong>多输入</strong>（输入端是 <code>std::variant&lt;A,B,…&gt;</code>）：把每个 source 分别接到输入的一路，用多次 <code>execute(action, source)</code>（每次对应一路输入）：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto handler = M::kleisli2&lt;int, std::string&gt;(/* 输入 std::variant&lt;int,std::string&gt; */);
+auto out = r.execute(handler, r.importerAsSource(intSource));   // 第 0 路：int
+r.execute(handler, r.importerAsSource(strSource));              // 第 1 路：string
+r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
+  <p><strong>多输出</strong>（输出端是 <code>std::variant&lt;A,B,…&gt;</code>）：把输出的每一路分别接到对应的 typed sink，用 <code>connect_N_I</code>（N = variant 的备选数，I = 接第几路）：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto src = r.actionAsSource(variantOutputAction);        // Source&lt;std::variant&lt;A,B&gt;&gt;
+r.connect_2_0(src.clone(), r.exporterAsSink(sinkA));      // 第 0 路 → Sink&lt;A&gt;
+r.connect_2_1(std::move(src), r.exporterAsSink(sinkB));   // 第 1 路 → Sink&lt;B&gt;</code></pre></div>
+  <p>输出是 <code>std::tuple</code> 时，它就是一个值，可直接接到一个 sink；要拆成多路，先用 <code>dispatchTupleAction</code> 拆成 <code>std::variant</code> 再接。输出是同类型多个（<code>liftMulti</code>）时无需特殊连接，下游会自动逐条收到。</p>
+
   <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
   <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接（facility 已在第一步注册）：</p>
   <div class="codeblock"><pre><code class="language-cpp">r.placeOrderWithFacility(
