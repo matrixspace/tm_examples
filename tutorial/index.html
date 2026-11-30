@@ -488,23 +488,23 @@ struct Action {
       <p style="margin:0"><code>M::liftMulti&lt;A&gt;(f)</code></p>
     </div>
     <div class="card">
-      <h4 style="margin-top:0">输出 std::variant —— 按类型分路</h4>
+      <h4 style="margin-top:0">输出 std::variant —— 结果可能是几种类型之一</h4>
       <figure style="margin:0 0 .4rem">
-        <svg viewBox="0 0 280 96" role="img" aria-label="输出 variant 的 action：一个 tuple 输入，拆成 variant，按类型分到两路">
+        <svg viewBox="0 0 280 96" role="img" aria-label="输出 variant 的 action：一个输入，输出 std::variant，下游按类型分到两路">
           <defs><marker id="var-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
           <line x1="16" y1="48" x2="58" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
-          <text x="36" y="39" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">tuple</text>
+          <text x="36" y="39" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 A</text>
           <rect x="58" y="24" width="104" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
-          <text x="110" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">dispatchTuple</text>
-          <text x="110" y="60" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">variant</text>
+          <text x="110" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure</text>
+          <text x="110" y="60" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输出 variant</text>
           <line x1="162" y1="48" x2="218" y2="32" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
           <text x="212" y="26" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 0</text>
           <line x1="162" y1="48" x2="218" y2="64" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
           <text x="212" y="80" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 1</text>
         </svg>
       </figure>
-      <p style="font-size:.9rem">输出是 <code>std::variant</code>（如 <code>dispatchTupleAction</code> 把 tuple 拆成 variant），下游按类型接到不同分支。</p>
-      <p style="margin:0"><code>M::dispatchTupleAction&lt;A,B&gt;()</code></p>
+      <p style="font-size:.9rem">接口仍然是 <code>liftPure</code> / <code>liftMaybe</code> / <code>liftMulti</code>，只是 <code>f(A)</code> 的返回值是 <code>std::variant</code>，表示结果可能是几种类型之一；下游按类型分到不同分支。</p>
+      <p style="margin:0"><code>M::liftPure&lt;A&gt;(f)</code>，其中 <code>f(A) -&gt; std::variant&lt;B1,B2&gt;</code></p>
     </div>
   </div>
   <p style="margin-top:.6rem;font-size:.9rem">此外还有 <code>kleisli&lt;A&gt;(f)</code>（直接操作数据包，可控制输出时间/是否产出）、<code>enhancedMaybe&lt;A&gt;(f)</code>（f 额外收到时间戳）等更高级的形态。</p>
@@ -587,6 +587,36 @@ class AbstractIntegratedVIEOnOrderFacility
       <tr><td>同类型的多个输出</td><td><code>std::vector&lt;T&gt;</code>（multi 系列 lift）</td><td>下游<strong>逐条</strong>收到，而不是一次性收一整包。</td></tr>
     </tbody>
   </table></div>
+
+  <h3>多输入：N 输入 lift</h3>
+  <p>一个节点有多个输入时，输入被建模成 <code>std::variant&lt;A, B, …&gt;</code>。对应的 lift 接口带<strong>数字后缀</strong>（后缀 = 输入路数），被提升的函数接收这个 variant，据判断是哪一路到达：</p>
+  <figure style="margin:1rem 0">
+    <svg viewBox="0 0 300 110" role="img" aria-label="多输入：两路输入汇入一个 action，输入被建模成 variant">
+      <defs><marker id="mi-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+      <line x1="18" y1="34" x2="92" y2="50" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="42" y="30" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 A</text>
+      <line x1="18" y1="76" x2="92" y2="62" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="42" y="88" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 B</text>
+      <rect x="92" y="32" width="96" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="140" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure2</text>
+      <text x="140" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">variant 输入</text>
+      <line x1="188" y1="56" x2="272" y2="56" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="230" y="47" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输出</text>
+    </svg>
+    <figcaption>两路输入 A、B 汇入一个 action，输入被建模成 std::variant&lt;A,B&gt;，函数据此判断是哪一路到达。</figcaption>
+  </figure>
+  <div class="codeblock"><pre><code class="language-cpp">// 两路输入，输入建模成 std::variant&lt;int,std::string&gt;
+auto handler = M::liftPure2&lt;int, std::string&gt;(
+    [](std::variant&lt;int, std::string&gt; x) -&gt; double {
+        if (std::holds_alternative&lt;int&gt;(x)) return std::get&lt;int&gt;(x) * 2.0;
+        else return std::get&lt;std::string&gt;(x).size() * 1.0;
+    });
+
+// 连接：多次 execute 把多个 source 接到同一 action（第 0 路、第 1 路）
+auto out = r.execute(handler, r.importerAsSource(intSource));
+r.execute(handler, r.importerAsSource(strSource));
+r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
+  <p>其它形态同理：<code>liftMaybe2&lt;A,B&gt;(f)</code>（返回 <code>std::optional</code>，可能不产出）、<code>kleisli2&lt;A,B&gt;(f)</code>（直接操作 <code>InnerData&lt;variant&lt;A,B&gt;&gt;</code>）。后缀数字最高到 20，表示输入路数。示例 ex5 的 <code>multi_input</code> 用的就是 <code>kleisli2</code>。</p>
 </section>
 
 <section id="connections">
