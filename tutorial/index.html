@@ -792,7 +792,7 @@ r.connect_2_1(std::move(src), r.exporterAsSink(sinkB));   // 第 1 路 → Sink&
 
   <div class="graph3d-wrap">
     <div id="graph3d-ex7"></div>
-    <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子上的数字是真实数值：n → {n, n+10} → 只留偶数 → 订单 → 结果平方</div>
+    <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 上行是主流水线（n → {n,n+10} → 只留偶数 → 订单 → 结果平方），下行是多输入/多输出分支</div>
   </div>
 
   <div class="table-wrap"><table>
@@ -1375,12 +1375,19 @@ if (paradigmTabs) {
     return g;
   }
   var nodes = [
-    { name: 'numbers',  type: 'imp', pos: [-6.5, 0, 0] },
-    { name: 'expand',   type: 'act', pos: [-4, 0, 0] },
-    { name: 'onlyEven', type: 'act', pos: [-1.5, 0, 0] },
-    { name: 'makeKey',  type: 'act', pos: [1, 0, 0] },
-    { name: 'square',   type: 'fac', pos: [3.5, 0, 0] },
-    { name: 'print',    type: 'exp', pos: [6, 0, 0] }
+    // 主流水线（上行）
+    { name: 'numbers',  type: 'imp', pos: [-6.5, 0.9, 0] },
+    { name: 'expand',   type: 'act', pos: [-4, 0.9, 0] },
+    { name: 'onlyEven', type: 'act', pos: [-1.5, 0.9, 0] },
+    { name: 'makeKey',  type: 'act', pos: [1, 0.9, 0] },
+    { name: 'square',   type: 'fac', pos: [3.5, 0.9, 0] },
+    { name: 'print',    type: 'exp', pos: [6, 0.9, 0] },
+    // 多输入 / 多输出分支（下行）
+    { name: 'tags',     type: 'imp', pos: [-6.5, -1.5, 0] },
+    { name: 'merge',    type: 'act', pos: [-1.5, -1.5, 0] },
+    { name: 'classify', type: 'act', pos: [1, -1.5, 0] },
+    { name: 'printInt', type: 'exp', pos: [3.5, -0.7, 0] },
+    { name: 'printStr', type: 'exp', pos: [3.5, -2.3, 0] }
   ];
   var gears = [];
   nodes.forEach(function(n){
@@ -1395,11 +1402,18 @@ if (paradigmTabs) {
 
   // 边 + 数据（真实数值）
   var edgeData = [
+    // 主流水线
     { from: 0, to: 1, color: 0x14B8C4, labels: ['0', '1', '2'] },
     { from: 1, to: 2, color: 0x8B5CF6, labels: ['0,10', '1,11', '2,12'] },
     { from: 2, to: 3, color: 0xF59E0B, labels: ['0', '10', '2'] },
     { from: 3, to: 4, color: 0xEC4899, labels: ['订单 0', '订单 10', '订单 2'] },
-    { from: 4, to: 5, color: 0x22C55E, labels: ['结果 0', '结果 100', '结果 4'] }
+    { from: 4, to: 5, color: 0x22C55E, labels: ['结果 0', '结果 100', '结果 4'] },
+    // 多输入 / 多输出分支
+    { from: 6, to: 7, color: 0x06B6D4, labels: ['tag-0', 'tag-1', 'tag-2'] },
+    { from: 0, to: 7, color: 0x14B8C4, labels: ['0', '1', '2'] },
+    { from: 7, to: 8, color: 0x8B5CF6, labels: ['num 0', 'tag-0', 'num 1'] },
+    { from: 8, to: 9, color: 0xF59E0B, labels: ['0', '1', '2'] },
+    { from: 8, to: 10, color: 0x22C55E, labels: ['tag-0', 'tag-1'] }
   ];
   edgeData.forEach(function(e){
     var a = new THREE.Vector3(nodes[e.from].pos[0], nodes[e.from].pos[1], nodes[e.from].pos[2]);
@@ -1426,10 +1440,10 @@ if (paradigmTabs) {
   });
 
   var dragging = false, lastX = 0, lastY = 0;
-  var rotX = 0.26, rotY = 0, dist = 16;
+  var rotX = 0.26, rotY = 0, dist = 18;
   function applyCamera(){
     camera.position.set(Math.sin(rotY) * Math.cos(rotX) * dist, Math.sin(rotX) * dist, Math.cos(rotY) * Math.cos(rotX) * dist);
-    camera.lookAt(0, 0.2, 0);
+    camera.lookAt(0, -0.4, 0);
   }
   applyCamera();
   var el = renderer.domElement;

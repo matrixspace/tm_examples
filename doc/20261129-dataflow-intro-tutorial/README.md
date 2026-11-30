@@ -46,6 +46,7 @@
   - 后续修订（用户要求）：调整页面元素样式使结构更清晰——h2 标题加 accent 下划线（::after 短横条）标记章节、h3 子标题用 accent 色区分、代码块加 accent 左边条、表格表头加 accent 底色、章节上下间距加大（2.2→2.6rem）。
   - 后续修订（用户要求）：把 `r.connect(r.importerAsSource(x), r.actionAsSink(y))` 这类内联写法改成「先转成 Source/Sink 句柄存变量、再单独 connect」两步（HTML 四处讲解代码 + ex1/ex3/ex4/ex5/ex6/ex7 示例程序全部同步），全部重新编译运行验证通过。
   - 后续修订（用户要求）：综合示例 ex7 改为包含不同输入/输出形式的 action——主流水线 numbers(importer)→expand(liftMulti 多输出)→onlyEven(liftMaybe 可能不产出)→makeKey(liftPure 单入单出)→square(facility)→print(exporter)，另加多输入/多输出分支 tags(importer) 与 numbers 汇入 merge(liftPure2 多输入) 再经 classify(输出 variant) 分流到 printInt/printStr；同步更新页面 2D 图（双行分支图）、节点表、简明代码、完整源码、回顾要点与 ex7 专用 3D 动图（6 节点主流水线 + 真实数值 n→{n,n+10}→偶数→订单→平方）。ex7 重新编译运行验证通过。
+  - 后续修订（用户要求）：ex7 专用 3D 图同时显示两条分支——扩展为 11 节点（主流水线 6 + 分支 tags/merge/classify/printInt/printStr 5）、10 条边（主流水线 5 + 分支 5），分支放下行、主流水线放上行，相机 lookAt 居中到 y=-0.4、dist 增到 18；3D 提示同步说明上下两行。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
