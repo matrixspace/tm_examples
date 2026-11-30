@@ -620,8 +620,33 @@ r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
 <section id="connections">
   <div class="eyebrow">图连接</div>
   <h2>节点之间怎么连</h2>
-  <p>节点创建后，需注册到 <code>AppRunner</code> 并连接边。连接的一端为 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端为 <code>Sink&lt;T&gt;</code>（数据去向句柄）。<code>AppRunner</code> 提供以下连接接口：</p>
+  <p>节点创建后，需要两步：先<strong>注册</strong>（给节点起名），再<strong>连接</strong>（连边）。连接的一端为 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端为 <code>Sink&lt;T&gt;</code>（数据去向句柄）。</p>
 
+  <h3>第一步：注册节点（起名）</h3>
+  <p>注册只是把节点登记到 <code>AppRunner</code> 并起个名字，供出图（Graphviz）和按名查找使用；此时节点之间还没有边。</p>
+  <div class="codeblock"><pre><code class="language-cpp">r.registerImporter("numbers", importer);       // 注册 importer，起名 "numbers"
+r.registerAction("doubleIt", doubleIt);        // 注册 action，起名 "doubleIt"
+r.registerExporter("print", printer);          // 注册 exporter，起名 "print"
+r.registerOnOrderFacility("square", square);   // 注册 facility，起名 "square"</code></pre></div>
+
+  <h3>第二步：连接（连边）</h3>
+  <p>连接用最底层的 <code>connect(source, sink)</code>：先拿 <code>Source</code> / <code>Sink</code> 句柄，再逐条连边：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// importerAsSource 拿 importer 的输出端，actionAsSink/actionAsSource 拿 action 的输入/输出端
+r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
+  <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
+auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
+r.connect(std::move(src), r.exporterAsSink(printer));           // doubleIt → print</code></pre></div>
+  <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
+  <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接（facility 已在第一步注册）：</p>
+  <div class="codeblock"><pre><code class="language-cpp">r.placeOrderWithFacility(
+    r.importerAsSource(ordersImporter)   // Source&lt;Key&lt;int&gt;&gt;：订单
+    , square                             // 已注册的 facility
+    , r.exporterAsSink(printer)          // Sink&lt;KeyedData&lt;int,int&gt;&gt;：响应
+);</code></pre></div>
+
+  <h3>接口速查</h3>
   <div class="table-wrap"><table>
     <thead><tr><th>接口</th><th>作用</th><th>层次</th></tr></thead>
     <tbody>
@@ -637,29 +662,7 @@ r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
     </tbody>
   </table></div>
 
-  <p>最底层的连边接口是 <code>connect(source, sink)</code>：先拿 <code>Source</code>/<code>Sink</code> 句柄，再逐条连边。把「注册」和「连边」分成两步：</p>
-  <div class="codeblock"><pre><code class="language-cpp">// ① 注册（给节点起名）
-r.registerImporter("numbers", importer);
-r.registerAction("doubleIt", doubleIt);
-r.registerExporter("print", printer);
-
-// ② 连边：connect(上游输出, 下游输入)
-r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
-r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
-  <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
-  <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
-auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
-r.connect(std::move(src), r.exporterAsSink(printer));           // doubleIt → print</code></pre></div>
-  <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
   <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/connect 上。初学者建议先熟悉底层接口，再使用便捷接口。</p></div>
-
-  <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接：</p>
-  <div class="codeblock"><pre><code class="language-cpp">r.registerOnOrderFacility("facility", facility);
-r.placeOrderWithFacility(
-    r.importerAsSource(ordersImporter)   // Source&lt;Key&lt;int&gt;&gt;：订单
-    , facility                           // 按单设施
-    , r.exporterAsSink(printer)          // Sink&lt;KeyedData&lt;int,int&gt;&gt;：响应
-);</code></pre></div>
 
   <h3>连接完成后：校验、出图、启动</h3>
   <ul>
