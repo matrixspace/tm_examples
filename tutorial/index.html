@@ -323,8 +323,8 @@ class Environment : public virtual Components... { ... };</code></pre></div>
   <div class="callout"><p><strong>环境为何采用组件混合？</strong>因为「时间从哪来」「日志去哪」「是否需要 id」都属于<strong>运行期策略</strong>，不应写死在业务逻辑中。更换环境即可让同一份节点代码在实时与回测之间切换，这正是「运行模式」一节的核心。</p></div>
 
   <h3>② App 类型：决定图的执行方式</h3>
-  <p><code>M</code>（本文用 <code>M</code> 指代 App 类型）是二选一的模板：<code>RealTimeApp&lt;Env&gt;</code>（实时）或 <code>TopDownSinglePassIterationApp&lt;Env&gt;</code>（回测）。</p>
-  <p>它做两件事：①提供创建节点的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定节点在运行期如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，换一个 <code>M</code> 就换一套执行语义。</p>
+  <p><code>M</code>（本文用 <code>M</code> 指代 App 类型）是四选一的模板：<code>RealTimeApp&lt;Env&gt;</code>（实时、可并发）、<code>TopDownSinglePassIterationApp&lt;Env&gt;</code>（回测单线程）、<code>SinglePassIterationApp</code>（较早的拉取式回测）、<code>BasicWithTimeApp</code>（只做类型检查不真正执行）。</p>
+  <p>它只做两件事：①提供所有创建节点的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，更换 <code>M</code> 即更换执行语义。</p>
 
   <h3>③ AppRunner：组图中枢</h3>
   <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>registerImporter/registerAction/registerExporter</code> 在注册节点、<code>connect</code>（配 <code>actionAsSource</code>/<code>actionAsSink</code>）在连边；<code>r.finalize()</code> 校验并启动整张图。</p>
@@ -342,18 +342,13 @@ struct TimedDataWithEnvironment { // InnerData：数据包 + 环境指针
     Environment *const environment;
     WithTime&lt;T, TimePoint&gt; timedData;
 };</code></pre></div>
-  <p>节点之间的边上传的是带时间戳的数据包；节点回调里通过 <code>x.timedData.value</code> 拿到数据、通过 <code>x.environment</code> 拿到环境。带标签的数据用 <code>Key&lt;T&gt;</code>（订单/响应的标识）。</p>
-
-  <h3>构建与运行</h3>
-  <p>这个程序就是 <code>tm_examples/tutorial/ex1_hello_pipeline</code>。构建并运行：</p>
-  <p class="cmd">ninja -C builddir_release -j4 tutorial/ex1_hello_pipeline/ex1_hello_pipeline &amp;&amp; ./tutorial/ex1_hello_pipeline/ex1_hello_pipeline</p>
-  <p>运行约 3 秒，每 500ms 打印一行翻倍后的数字。到这里你已经完整跑通了一个 TM Kit 程序。</p>
+  <p>节点之间的边上传的是 <code>M::Data&lt;T&gt;</code>（即 <code>std::optional&lt;InnerData&lt;T&gt;&gt;</code> 的别名）；节点内部回调拿到的是 <code>M::InnerData&lt;T&gt;</code>（= <code>TimedDataWithEnvironment&lt;T,…&gt;</code>），既能看到数据 <code>x.timedData.value</code>，也能拿到环境 <code>x.environment</code>。带标签的数据用 <code>Key&lt;T&gt;</code>（id + 值）和 <code>KeyedData&lt;K,V&gt;</code>（key + data）。</p>
 </section>
 
 <section id="nodes">
   <div class="eyebrow">节点</div>
-  <h2>三类核心节点 + 按单设施</h2>
-  <p>图上所有节点按「进/出」方向分为三类，外加一族带标签的「按单设施」。每种节点都可以用 <code>M</code> 提供的工厂方法快速创建。</p>
+  <h2>节点分三类，外加一族「按单设施」</h2>
+  <p>图上所有节点按「进/出」方向分为三类。下面是三类核心节点的接口定义——每个节点类型都是一个轻量「持有者」结构体，实际逻辑写在对应的 <code>Abstract*</code> 抽象接口中，由开发者继承实现。</p>
 
   <h3>① importer（导入节点）—— 只出不进</h3>
   <div class="grid cols-2">
@@ -368,15 +363,23 @@ struct TimedDataWithEnvironment { // InnerData：数据包 + 环境指针
           <text x="176" y="38" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">数据</text>
         </svg>
       </figure>
-      <p style="margin:0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据引入图中——读网卡、读文件、定时器触发。</p>
+      <p style="margin:0;font-size:.92rem">没有上游、只产出数据。把图外世界的数据引入图中——读网卡、读文件、定时器触发。数据源本身不体现在图中。</p>
     </div>
-    <div class="codeblock" style="margin:0"><div class="codetitle">创建方式</div><pre><code class="language-cpp">// 启动时推一个常量，然后结束
-M::constFirstPushImporter&lt;int&gt;(42);
-
-// 用 lambda 造 importer：每隔一段时间产出一条数据
-M::uniformSimpleImporter&lt;int&gt;(
-    [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; { … });  // 返回 (是否继续, 数据包)</code></pre></div>
+    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：将数据推入图中
+template &lt;class T&gt;
+class AbstractImporter : public virtual IExternalComponent {
+public:
+    void publish(InnerData&lt;T&gt; &amp;&amp;);          // 推一条带时间戳的数据
+    void publish(StateT *, T &amp;&amp;, bool = false); // 推值 + final标记
+};
+// 图的持有者（框架内部用）
+template &lt;class T&gt; struct Importer { using DataType = T; … };</code></pre></div>
   </div>
+  <p style="margin-top:.8rem">创建一个 importer 的常见方式：</p>
+  <div class="codeblock"><pre><code class="language-cpp">M::constFirstPushImporter&lt;int&gt;(42);        // 启动时推一个常量，然后结束
+M::uniformSimpleImporter&lt;int&gt;(             // 用 lambda 造 importer
+    [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; { … });  // 返回 (是否继续, 数据包)
+// 或直接继承 AbstractImporter&lt;int&gt;，实现 start()，在 start() 里调 publish</code></pre></div>
 
   <h3>② exporter（导出节点）—— 只进不出</h3>
   <div class="grid cols-2">
@@ -393,12 +396,18 @@ M::uniformSimpleImporter&lt;int&gt;(
       </figure>
       <p style="margin:0;font-size:.92rem">没有下游、只消费数据。把数据「送出」图外——打印、写文件、发网络请求等副作用。</p>
     </div>
-    <div class="codeblock" style="margin:0"><div class="codetitle">创建方式</div><pre><code class="language-cpp">// 回调只拿到数据本身
-M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });
-
-// 回调拿到整个数据包（含时间戳、环境指针）
-M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) { … });</code></pre></div>
+    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型 &amp; 抽象接口</div><pre><code class="language-cpp">// 由开发者继承实现的接口：处理到达的数据
+template &lt;class T&gt;
+class AbstractExporter : public virtual IExternalComponent {
+public:
+    virtual void handle(InnerData&lt;T&gt; &amp;&amp;) = 0;  // 必须实现
+};
+template &lt;class T&gt; struct Exporter { using DataType = T; … };</code></pre></div>
   </div>
+  <p style="margin-top:.8rem">常见创建方式：</p>
+  <div class="codeblock"><pre><code class="language-cpp">M::pureExporter&lt;int&gt;([](int &amp;&amp;d){ … });        // 只拿裸值
+M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x){ … }); // 拿整个数据包
+M::trivialExporter&lt;int&gt;();                      // 什么都不做</code></pre></div>
 
   <h3>③ action（动作节点）—— 有进有出</h3>
   <div class="grid cols-2">
@@ -417,13 +426,132 @@ M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) { … });</
       </figure>
       <p style="margin:0;font-size:.92rem">既有上游也有下游，把输入变换成输出。是图里的「加工工位」，通常写成纯函数。</p>
     </div>
-    <div class="codeblock" style="margin:0"><div class="codetitle">创建方式</div><pre><code class="language-cpp">// liftPure：把一个普通函数"提升"成动作节点
-// 输入 A，必定产出一个 B = f(A)
-M::liftPure&lt;int&gt;([](int x) { return x * 2; });</code></pre></div>
+    <div class="codeblock" style="margin:0"><div class="codetitle">节点类型</div><pre><code class="language-cpp">template &lt;class A, class B&gt;
+struct Action {
+    using InputType = A;    // 输入类型
+    using OutputType = B;   // 输出类型
+    …
+};</code></pre></div>
   </div>
+  <h4 style="margin-top:1.4rem">action 的 lift：按输入 / 输出形式区分</h4>
+  <p>lift 接口有两个维度：<strong>输入</strong>是单输入（<code>A</code>）还是多输入（<code>std::variant</code>，数字后缀 = 输入路数）；<strong>输出</strong>是必产出、可能不产出、产出多个、还是 <code>std::variant</code>。先看输出形式（以单输入为例）：</p>
+  <div class="grid cols-2">
+    <div class="card">
+      <h4 style="margin-top:0">liftPure —— 必定产出一个</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 84" role="img" aria-label="liftPure：输入一个，必定输出一个">
+          <defs><marker id="lp-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="42" x2="66" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lp-arr)"></line>
+          <text x="42" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="18" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="45" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure</text>
+          <line x1="158" y1="42" x2="214" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lp-arr)"></line>
+          <text x="186" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">必产出 1 个</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">输入 A，<strong>必定</strong>产出一个 B = f(A)。输出边是<strong>实线</strong>。</p>
+      <p style="margin:0"><code>M::liftPure&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">liftMaybe —— 可能产出、也可能不产出</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 84" role="img" aria-label="liftMaybe：输入一个，输出可选，可能没有输出">
+          <defs><marker id="lm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="42" x2="66" y2="42" stroke="currentColor" stroke-width="2" marker-end="url(#lm-arr)"></line>
+          <text x="42" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="18" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="45" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftMaybe</text>
+          <line x1="158" y1="42" x2="214" y2="42" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#lm-arr)"></line>
+          <text x="186" y="33" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">可能不产出</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">返回 <code>std::optional</code>，可能不产出。<strong>虚线</strong>表示输出可选。</p>
+      <p style="margin:0"><code>M::liftMaybe&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">liftMulti —— 一次产出多个</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 240 90" role="img" aria-label="liftMulti：输入一个，一次产出多个">
+          <defs><marker id="lmu-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="20" y1="45" x2="66" y2="45" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <text x="42" y="36" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入</text>
+          <rect x="66" y="21" width="92" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="112" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftMulti</text>
+          <line x1="158" y1="45" x2="214" y2="25" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <line x1="158" y1="45" x2="214" y2="45" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <line x1="158" y1="45" x2="214" y2="65" stroke="currentColor" stroke-width="2" marker-end="url(#lmu-arr)"></line>
+          <text x="192" y="18" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">N 个</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">返回容器（如 <code>std::vector</code>），一次产出多个，下游<strong>逐条</strong>收到。</p>
+      <p style="margin:0"><code>M::liftMulti&lt;A&gt;(f)</code></p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">输出 std::variant —— 结果可能是几种类型之一</h4>
+      <figure style="margin:0 0 .4rem">
+        <svg viewBox="0 0 280 96" role="img" aria-label="输出 variant 的 action：一个输入，输出 std::variant，下游按类型分到两路">
+          <defs><marker id="var-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+          <line x1="16" y1="48" x2="58" y2="48" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="36" y="39" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 A</text>
+          <rect x="58" y="24" width="104" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+          <text x="110" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure</text>
+          <text x="110" y="60" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输出 variant</text>
+          <line x1="162" y1="48" x2="218" y2="32" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="212" y="26" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 0</text>
+          <line x1="162" y1="48" x2="218" y2="64" stroke="currentColor" stroke-width="2" marker-end="url(#var-arr)"></line>
+          <text x="212" y="80" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">分支 1</text>
+        </svg>
+      </figure>
+      <p style="font-size:.9rem">接口仍然是 <code>liftPure</code> / <code>liftMaybe</code> / <code>liftMulti</code>，只是 <code>f(A)</code> 的返回值是 <code>std::variant</code>，表示结果可能是几种类型之一；下游按类型分到不同分支。</p>
+      <p style="margin:0"><code>M::liftPure&lt;A&gt;(f)</code>，其中 <code>f(A) -&gt; std::variant&lt;B1,B2&gt;</code></p>
+    </div>
+  </div>
+  <h4 style="margin-top:1.2rem">多输入：N 输入 lift</h4>
+  <p>一个 action 有多个输入时，输入被建模成 <code>std::variant&lt;A, B, …&gt;</code>。对应的 lift 接口带<strong>数字后缀</strong>（后缀 = 输入路数，最高 20），被提升的函数接收这个 variant，据判断是哪一路到达：</p>
+  <figure style="margin:1rem 0">
+    <svg viewBox="0 0 300 110" role="img" aria-label="多输入：两路输入汇入一个 action，输入被建模成 variant">
+      <defs><marker id="mi-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+      <line x1="18" y1="34" x2="92" y2="50" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="42" y="30" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 A</text>
+      <line x1="18" y1="76" x2="92" y2="62" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="42" y="88" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输入 B</text>
+      <rect x="92" y="32" width="96" height="48" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="140" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">liftPure2</text>
+      <text x="140" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">variant 输入</text>
+      <line x1="188" y1="56" x2="272" y2="56" stroke="currentColor" stroke-width="2" marker-end="url(#mi-arr)"></line>
+      <text x="230" y="47" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">输出</text>
+    </svg>
+    <figcaption>两路输入 A、B 汇入一个 action，输入被建模成 std::variant&lt;A,B&gt;，函数据此判断是哪一路到达。</figcaption>
+  </figure>
+  <div class="codeblock"><pre><code class="language-cpp">// 两路输入，输入建模成 std::variant&lt;int,std::string&gt;
+auto handler = M::liftPure2&lt;int, std::string&gt;(
+    [](std::variant&lt;int, std::string&gt; x) -&gt; double {
+        if (std::holds_alternative&lt;int&gt;(x)) return std::get&lt;int&gt;(x) * 2.0;
+        else return std::get&lt;std::string&gt;(x).size() * 1.0;
+    });
+
+// 连接：多次 execute 把多个 source 接到同一 action（第 0 路、第 1 路）
+auto out = r.execute(handler, r.importerAsSource(intSource));
+r.execute(handler, r.importerAsSource(strSource));
+r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
+  <p>其它形态同理：<code>liftMaybe2&lt;A,B&gt;(f)</code>（返回 <code>std::optional</code>，可能不产出）、<code>kleisli2&lt;A,B&gt;(f)</code>（直接操作 <code>InnerData&lt;variant&lt;A,B&gt;&gt;</code>）。示例 ex5 的 <code>multi_input</code> 用的就是 <code>kleisli2</code>。</p>
+
+  <p style="margin-top:.6rem;font-size:.9rem">此外还有 <code>kleisli&lt;A&gt;(f)</code>（直接操作数据包，可控制输出时间/是否产出）、<code>enhancedMaybe&lt;A&gt;(f)</code>（f 额外收到时间戳）等更高级的形态。</p>
+  <p>需要自定义状态或复杂生命周期时，action 也可以<strong>直接继承 <code>M::AbstractAction&lt;A,B&gt;</code></strong>，实现 <code>handle</code> 处理输入、用 <code>publish</code> 产出，再通过 <code>M::fromAbstractAction</code> 接入：</p>
+  <div class="codeblock"><pre><code class="language-cpp">class MyAction : public M::AbstractAction&lt;int, int&gt; {
+public:
+    bool isThreaded() const override { return false; }              // 簿记：是否专用线程
+    bool isOneTimeOnly() const override { return false; }           // 簿记：是否只跑一次
+    void setIdleWorker(std::function&lt;void(void*)&gt;) override {}     // 簿记：设置空闲回调
+    void setStartWaiter(std::function&lt;void()&gt;) override {}        // 簿记：设置启动等待
+    void handle(M::InnerData&lt;int&gt; &amp;&amp;data) override {          // 处理输入
+        this-&gt;publish(data.environment, data.timedData.value * 2, data.timedData.finalFlag);
+    }
+};
+auto act = M::fromAbstractAction(new MyAction());</code></pre></div>
 
   <h3>④ on-order facility（按单设施）—— 带标签的「下单 → 响应」</h3>
-  <p>普通流水线中数据单向流动。但有时需要「提出问题并获得对应回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。</p>
+  <p>普通流水线中数据单向流动。但有时需要「提出问题并获得对应回答」，且多个请求同时在途、要能区分哪个回答对应哪个请求。按单设施接收<strong>带标签（Key）的订单</strong>，对每个订单产出<strong>带同样标签的响应</strong>。其接口如下：</p>
   <figure style="margin:1rem 0">
     <svg viewBox="0 0 320 150" role="img" aria-label="on-order facility：带标签的订单流入，带同样标签的响应流出，环里至少有一个 facility 即可成环">
       <defs><marker id="fac-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
@@ -439,46 +567,147 @@ M::liftPure&lt;int&gt;([](int x) { return x * 2; });</code></pre></div>
     </svg>
     <figcaption>on-order facility：带标签的订单流入，带同样标签的响应流出；环里至少有一个 facility 即可成环。</figcaption>
   </figure>
-  <div class="codeblock"><div class="codetitle">创建方式</div><pre><code class="language-cpp">// liftPureOnOrderFacility：把普通函数提升成按单设施
-// 接收带标签的订单 A，返回带同样标签的响应 B
-M::liftPureOnOrderFacility&lt;int&gt;([](int order) { return order * order; });</code></pre></div>
-  <div class="callout"><p><strong>facility 的特别之处：它允许图中成环。</strong>普通 action 组成的环会被拒绝；只要环里至少有一个 on-order facility，环就合法。</p></div>
+  <div class="codeblock"><div class="codetitle">AbstractOnOrderFacility&lt;A, B&gt; —— A 是订单类型，B 是响应类型</div><pre><code class="language-cpp">template &lt;class A, class B&gt;
+class AbstractOnOrderFacility {
+public:
+    // 供你在实现里调用：发布一条带 Key 的响应
+    void publish(InnerData&lt;Key&lt;B&gt;&gt; &amp;&amp;);
+    void publish(StateT *, Key&lt;B&gt; &amp;&amp;, bool);
+    // 你必须实现：处理一张订单（InnerData&lt;Key&lt;A&gt;&gt;）
+    virtual void handle(InnerData&lt;Key&lt;A&gt;&gt; &amp;&amp;input) = 0;
+};</code></pre></div>
+  <p>最简单的是把普通函数提升成设施：<code>M::liftPureOnOrderFacility&lt;A&gt;(f)</code>（f: A→B）。也可以继承 <code>AbstractOnOrderFacility&lt;A,B&gt;</code> 自己实现 <code>handle</code>。</p>
+  <div class="callout"><p><strong>facility 的特别之处：它允许图中成环。</strong>普通 action 组成的环会被拒绝；但只要环里至少有一个 on-order facility，环就合法——这正是「订单 → 处理 → 再下单」这类反馈回路所需要的。facility 用一套与 action 不同的连接语法接入图。</p></div>
 
-  <div class="callout"><p><strong>进阶（需要时再了解）：</strong>action 还有 <code>liftMaybe</code>（可能不产出）、<code>liftMulti</code>（产出多个）等形态；按单设施还有 local / 带外部效应 / VIE 三个捆绑变体；一个节点有多个输入用 <code>std::variant</code>、多个输出用 <code>std::tuple</code> 建模。入门阶段掌握上面四种节点即可，这些细节参见 tm_kit_reference。</p></div>
+  <h3>⑤ facility 的三个「捆绑」变体</h3>
+  <p>按单设施通常还需要「订单以外的辅助数据」来加工。框架将 facility 与 importer/exporter 打包为三个变体——打包的多个接口<strong>可由同一个对象实现</strong>（同时继承多个 <code>Abstract*</code>），facility 由此获得辅助数据。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>节点类型</th><th>组成</th><th>要继承的抽象接口</th></tr></thead>
+    <tbody>
+      <tr><td><code>OnOrderFacility&lt;A,B&gt;</code></td><td>纯 facility</td><td><code>AbstractOnOrderFacility&lt;A,B&gt;</code></td></tr>
+      <tr><td><code>LocalOnOrderFacility&lt;Q,R,D&gt;</code></td><td>facility + exporter</td><td><code>AbstractIntegratedLocalOnOrderFacility&lt;Q,R,D&gt;</code>（同时继承 facility 和 exporter，实现两个 <code>handle</code>）</td></tr>
+      <tr><td><code>OnOrderFacilityWithExternalEffects&lt;Q,R,D&gt;</code></td><td>facility + importer</td><td><code>AbstractIntegratedOnOrderFacilityWithExternalEffects&lt;Q,R,D&gt;</code></td></tr>
+      <tr><td><code>VIEOnOrderFacility&lt;Q,R,EI,EO&gt;</code></td><td>facility + importer + exporter</td><td><code>AbstractIntegratedVIEOnOrderFacility&lt;Q,R,EI,EO&gt;</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>这三个「整合」抽象接口的定义，就是把多个 <code>Abstract*</code> 多重继承在一起：</p>
+  <div class="codeblock"><pre><code class="language-cpp">template &lt;class Q, class R, class D&gt;
+class AbstractIntegratedLocalOnOrderFacility
+    : public AbstractOnOrderFacility&lt;Q,R&gt;, public AbstractExporter&lt;D&gt; {};
+// 需实现：handle(InnerData&lt;Key&lt;Q&gt;&gt;&amp;&amp;)  +  handle(InnerData&lt;D&gt;&amp;&amp;)
+
+template &lt;class Q, class R, class D&gt;
+class AbstractIntegratedOnOrderFacilityWithExternalEffects
+    : public AbstractOnOrderFacility&lt;Q,R&gt;, public AbstractImporter&lt;D&gt; {};
+
+template &lt;class Q, class R, class EI, class EO&gt;
+class AbstractIntegratedVIEOnOrderFacility
+    : public AbstractOnOrderFacility&lt;Q,R&gt;, public AbstractExporter&lt;EI&gt;, public AbstractImporter&lt;EO&gt; {};</code></pre></div>
+
+  <h3>所有节点共有的两个能力</h3>
+  <p>① <code>IExternalComponent::start(StateT *env)</code> —— 每个需要「图启动时被启动」的节点（importer/exporter/facility 的抽象基类都继承它）都要实现，框架在 <code>finalize()</code> 时调用它。② <strong>控制/观测</strong> —— 每个节点都能被 stop/restart、查询状态（<code>control()</code> / <code>observe()</code>），用于运行期管理。</p>
+
+  <h3>多进多出怎么建模</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>情形</th><th>建模方式</th><th>为什么</th></tr></thead>
+    <tbody>
+      <tr><td>一个节点有多个输入</td><td><code>std::variant&lt;…&gt;</code></td><td>几路输入在<strong>不同时刻</strong>各自到达，任何一次处理只面对其中一路。</td></tr>
+      <tr><td>一个节点有多个输出</td><td><code>std::tuple&lt;…&gt;</code> 或结构体</td><td>几路输出通常是<strong>同时</strong>产生的。</td></tr>
+      <tr><td>同类型的多个输出</td><td><code>std::vector&lt;T&gt;</code>（multi 系列 lift）</td><td>下游<strong>逐条</strong>收到，而不是一次性收一整包。</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="connections">
   <div class="eyebrow">图连接</div>
   <h2>节点之间怎么连</h2>
-  <p>节点创建后，需要两步：先<strong>注册</strong>（给节点起名），再<strong>连接</strong>（连边）。</p>
+  <p>节点创建后，需要两步：先<strong>注册</strong>（给节点起名），再<strong>连接</strong>（连边）。连接的一端为 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端为 <code>Sink&lt;T&gt;</code>（数据去向句柄）。</p>
 
-  <h3>第一步：注册节点</h3>
+  <h3>第一步：注册节点（起名）</h3>
   <p>注册只是把节点登记到 <code>AppRunner</code> 并起个名字，供出图（Graphviz）和按名查找使用；此时节点之间还没有边。</p>
   <div class="codeblock"><pre><code class="language-cpp">r.registerImporter("numbers", importer);       // 注册 importer，起名 "numbers"
 r.registerAction("doubleIt", doubleIt);        // 注册 action，起名 "doubleIt"
 r.registerExporter("print", printer);          // 注册 exporter，起名 "print"
 r.registerOnOrderFacility("square", square);   // 注册 facility，起名 "square"</code></pre></div>
 
-  <h3>第二步：连接</h3>
-  <p>连接用最底层的 <code>connect(source, sink)</code>：<code>Source&lt;T&gt;</code> 是某个节点的「输出端」句柄，<code>Sink&lt;T&gt;</code> 是某个节点的「输入端」句柄，两者类型一致才能连（不一致会在编译期报错）。</p>
-  <div class="codeblock"><pre><code class="language-cpp">// ① 拿句柄：importerAsSource / actionAsSource / actionAsSink / exporterAsSink
-// ② 连边：connect(上游输出, 下游输入)
-r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+  <h3>第二步：连接（连边）</h3>
+
+  <h4>① Source&lt;T&gt; 与 Sink&lt;T&gt;：连接用的句柄</h4>
+  <p>连边之前先认识两个句柄类型。它们不持有节点本身，只是指向节点某一端的「接头」，各自记住所连边的数据类型：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// Source&lt;T&gt;：某个节点的"输出端"句柄
+class Source {
+    using TheDataTypeOfThisSource = T;   // 这条边上流动的数据类型
+    Source clone() const;                // 复制一份（接多个下游时用）
+    std::string registeredNodeName();    // 产出节点的名字
+};  // 注意：只能 std::move 一次，要复用先 clone()
+
+// Sink&lt;T&gt;：某个节点的"输入端"句柄
+class Sink {
+    using TheDataTypeOfThisSink = T;     // 这条边上流动的数据类型
+    std::string registeredNodeName();    // 接收节点的名字
+};</code></pre></div>
+  <p>两者类型必须一致才能连：<code>connect(Source&lt;T&gt;, Sink&lt;T&gt;)</code>。类型不匹配会在编译期报错。</p>
+
+  <h4>② 把节点转换成 Source / Sink</h4>
+  <p><code>AppRunner</code> 提供四个接口，把<strong>已注册</strong>的节点转换成句柄：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto out = r.importerAsSource(importer);   // importer → Source&lt;T&gt;（它的输出端）
+auto as  = r.actionAsSource(doubleIt);     // action   → Source&lt;B&gt;（它的输出端）
+auto ak  = r.actionAsSink(doubleIt);       // action   → Sink&lt;A&gt;（它的输入端）
+auto in  = r.exporterAsSink(printer);      // exporter → Sink&lt;T&gt;（它的输入端）</code></pre></div>
+
+  <h4>③ 用 connect 连成边</h4>
+  <p>拿到两端的句柄后，用最底层的 <code>connect</code> 连成一条边：</p>
+  <div class="codeblock"><pre><code class="language-cpp">r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
 r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
-  <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成（facility 已在第一步注册）：</p>
+  <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
+auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
+r.connect(std::move(src), r.exporterAsSink(printer));           // doubleIt → print</code></pre></div>
+
+  <h4>④ 多输入 / 多输出节点的连接</h4>
+  <p>前面都是「一个输入、一个输出」的节点。多输入/多输出节点的输入端或输出端是 <code>std::variant</code>，连接方式稍有不同。</p>
+  <p><strong>多输入</strong>（输入端是 <code>std::variant&lt;A,B,…&gt;</code>）：把每个 source 分别接到输入的一路，用多次 <code>execute(action, source)</code>（每次对应一路输入）：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto handler = M::kleisli2&lt;int, std::string&gt;(/* 输入 std::variant&lt;int,std::string&gt; */);
+auto out = r.execute(handler, r.importerAsSource(intSource));   // 第 0 路：int
+r.execute(handler, r.importerAsSource(strSource));              // 第 1 路：string
+r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
+  <p><strong>多输出</strong>（输出端是 <code>std::variant&lt;A,B,…&gt;</code>）：把输出的每一路分别接到对应的 typed sink，用 <code>connect_N_I</code>（N = variant 的备选数，I = 接第几路）：</p>
+  <div class="codeblock"><pre><code class="language-cpp">auto src = r.actionAsSource(variantOutputAction);        // Source&lt;std::variant&lt;A,B&gt;&gt;
+r.connect_2_0(src.clone(), r.exporterAsSink(sinkA));      // 第 0 路 → Sink&lt;A&gt;
+r.connect_2_1(std::move(src), r.exporterAsSink(sinkB));   // 第 1 路 → Sink&lt;B&gt;</code></pre></div>
+  <p>输出是 <code>std::tuple</code> 时，它就是一个值，可直接接到一个 sink；要拆成多路，先用 <code>dispatchTupleAction</code> 拆成 <code>std::variant</code> 再接。输出是同类型多个（<code>liftMulti</code>）时无需特殊连接，下游会自动逐条收到。</p>
+
+  <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
+  <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接（facility 已在第一步注册）：</p>
   <div class="codeblock"><pre><code class="language-cpp">r.placeOrderWithFacility(
-    r.importerAsSource(ordersImporter)   // 订单源
+    r.importerAsSource(ordersImporter)   // Source&lt;Key&lt;int&gt;&gt;：订单
     , square                             // 已注册的 facility
-    , r.exporterAsSink(printer)          // 响应去向
+    , r.exporterAsSink(printer)          // Sink&lt;KeyedData&lt;int,int&gt;&gt;：响应
 );</code></pre></div>
 
-  <div class="callout"><p><strong>进阶（需要时再了解）：</strong>便捷接口 <code>execute</code>（= connect 后返回输出句柄，可链式）；一个 <code>Source</code> 只能 move 一次（接多个下游先 <code>clone()</code>）；多输入/多输出节点用 <code>std::variant</code> 建模；<code>DeclarativeGraph</code> 可一次性声明整张图。</p></div>
+  <h3>接口速查</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>接口</th><th>作用</th><th>层次</th></tr></thead>
+    <tbody>
+      <tr><td><code>registerImporter/registerAction/registerExporter(name, node)</code></td><td>给节点命名并注册（出图、按名查找用）</td><td>注册</td></tr>
+      <tr><td><code>registerOnOrderFacility(name, fac)</code></td><td>注册一个按单设施</td><td>注册</td></tr>
+      <tr><td><code>importerAsSource</code></td><td>拿一个 importer 的输出端 <code>Source&lt;T&gt;</code></td><td>底层</td></tr>
+      <tr><td><code>actionAsSource / actionAsSink</code></td><td>拿一个 action 的输出端 / 输入端</td><td>底层</td></tr>
+      <tr><td><code>exporterAsSink</code></td><td>拿一个 exporter 的输入端 <code>Sink&lt;T&gt;</code></td><td>底层</td></tr>
+      <tr><td><code>connect(source, sink)</code></td><td>把 source 和 sink 连起来，成为图里真正的「边」</td><td>底层</td></tr>
+      <tr><td><code>execute(name, action, source)</code></td><td>等价于「<code>connect(source, actionAsSink(action))</code> 后返回 <code>actionAsSource(action)</code>」，可链式</td><td>便捷</td></tr>
+      <tr><td><code>importItem / exportItem</code></td><td><code>importerAsSource</code> /（<code>connect</code> + <code>exporterAsSink</code>）的便捷写法</td><td>便捷</td></tr>
+      <tr><td><code>placeOrderWithFacility / facilityConnector</code></td><td>把订单源接到 facility；或给 facility 造一个连接器</td><td>facility 专用</td></tr>
+    </tbody>
+  </table></div>
 
-  <h3>连接完成后</h3>
+  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/connect 上。初学者建议先熟悉底层接口，再使用便捷接口。</p></div>
+
+  <h3>连接完成后：校验、出图、启动</h3>
   <ul>
-    <li><strong>类型安全</strong>：连错类型会在<strong>编译期</strong>报错。</li>
-    <li><strong><code>finalize()</code></strong>：校验图（每个输入是否连上、有没有非法环），然后启动。</li>
-    <li><strong>Graphviz 出图</strong>：<code>r.writeGraphVizDescription(...)</code> 输出 DOT 文本，渲染成图片。</li>
+    <li><strong>类型安全</strong>：连错类型（例如把 <code>int</code> 接到只收 <code>string</code> 的节点）会在<strong>编译期</strong>报错——类型检查在编译期完成。</li>
+    <li><strong><code>finalize()</code></strong>：校验图（每个输入是否都连上、有没有非法环），然后启动图（见下节）。</li>
+    <li><strong>Graphviz 出图</strong>：<code>r.writeGraphVizDescription(stream, "图名")</code> 输出 DOT 文本，渲染成图片（示例 ex6）。</li>
   </ul>
 </section>
 
@@ -630,21 +859,44 @@ int main() {
 
 <section id="modes">
   <div class="eyebrow">运行模式</div>
-  <h2>两种运行模式</h2>
+  <h2>两种运行模式：数据是怎么被推动的</h2>
   <p>选择哪种模式，取决于<strong>时间来源</strong>：时间来自挂钟则为实时，时间来自数据自带的时间戳则为回测。业务图本身无需修改——差别仅在 App 类型（<code>M</code>）和环境的时钟组件。</p>
 
-  <h3>实时：RealTimeApp</h3>
+  <h3>实时：RealTimeApp —— 并发由 importer 决定</h3>
   <ul>
-    <li>时间来自<strong>挂钟</strong>（真实时间）。</li>
-    <li>框架本身<strong>不创建线程</strong>：是否多线程、数据如何产生，<strong>完全取决于 importer 的实现</strong>——<code>finalize()</code> 时框架对每个 importer 调用一次 <code>start(env)</code>，由它决定怎么产生数据（线程循环 publish、事件回调、同步推送都可以）。</li>
-    <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台运行；main 需用 <code>terminationController(...)</code> 阻塞，否则进程立即退出。</li>
+    <li><code>RealTimeApp&lt;Env&gt;</code> 标记为 <code>PossiblyMultiThreaded = true</code>，表示框架<strong>允许</strong>并发执行（节点内部会用锁保护），但它本身<strong>不创建线程</strong>。</li>
+    <li>是否多线程、数据如何产生，<strong>完全取决于 importer 的实现</strong>。在 <code>finalize()</code> 时，框架只对每个 <code>IExternalComponent</code> 调用一次 <code>start(env)</code>；这个 <code>start()</code> 可以：
+      <ul>
+        <li>启动一个线程循环 <code>publish</code>（最常见的做法，例如 <code>uniformSimpleImporter</code>）；</li>
+        <li>基于回调/事件驱动（例如网络库在有数据到达时调用 <code>publish</code>）；</li>
+        <li>同步推送若干条数据后直接返回（例如 <code>constFirstPushImporter</code>），此时整张图实际是单线程跑完的。</li>
+      </ul>
+    </li>
+    <li>数据沿边<strong>被「推」向下游</strong>：importer 调用 <code>publish</code> → 下游 action 的 handler 被调用（默认在调用 <code>publish</code> 的那个线程上执行；也可用 <code>suggestThreaded</code> 配置为专用线程/共享线程池）→ 继续 <code>publish</code> 到更下游 → 最终到 exporter。</li>
+    <li><strong><code>finalize()</code> 启动后立即返回</strong>，图在后台运行。因此 main 需用 <code>terminationController(...)</code> 阻塞，否则进程立即退出。</li>
   </ul>
 
-  <h3>回测：TopDownSinglePassIterationApp</h3>
+  <h4 style="margin-top:1.2rem">节点的执行器（executor）</h4>
+  <p><code>RealTimeApp</code> 把节点逻辑和调度方式分开：统一的 <code>ExecHandler</code> 负责数据分派与时间/版本检查，<strong>执行器（executor）</strong>决定 handler 回调在<strong>哪里</strong>执行——在调用线程同步执行、在专用线程执行，还是交给共享线程池。</p>
+  <p>关键开关是 <code>LiftParameters::SuggestThreaded</code>：<code>false</code>（默认）选 <code>Inline</code>，在调用 <code>publish</code> 的那个线程上直接执行；<code>true</code> 选 <code>Threaded</code>，交给执行器（默认是 <code>DedicatedThreadExecutor</code>，为每个 threaded 节点开一条专用线程）。通过 Environment 选择执行器，无需为 action / exporter / facility 各维护同步与异步两份实现。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>执行器</th><th>节点上下文</th><th>同一节点回调串行</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>InlineExecutor</code></td><td>无（调用线程直接执行）</td><td>否（多生产者可并发进入）</td><td>默认非 threaded 节点</td></tr>
+      <tr><td><code>DedicatedThreadExecutor</code></td><td>一条专用线程</td><td>是</td><td>默认 threaded 执行器（mutex + deque 队列）</td></tr>
+      <tr><td><code>RealTimeSharedPoolExecutor</code></td><td>进程共享池，每节点一个 strand</td><td>是（同节点互斥，但不固定 OS 线程）</td><td>tm_basic 可选</td></tr>
+      <tr><td><code>MoodycamelThreadedExecutor</code></td><td>一条专用线程</td><td>是</td><td>tm_basic 可选，不保证跨生产者全局 FIFO</td></tr>
+    </tbody>
+  </table></div>
+  <p>这些执行器只对 <code>RealTimeApp</code> 生效；回测模式忽略 <code>SuggestThreaded</code>，始终单线程按时间顺序执行。</p>
+
+  <h3>回测：TopDownSinglePassIterationApp —— 单线程，靠时间队列推数据</h3>
   <ul>
-    <li>时间来自<strong>数据自带的时间戳</strong>，<strong>单线程</strong>。</li>
-    <li>importer 把数据推进一个<strong>按时间排序的优先队列</strong>；<code>finalize()</code> 逐条取出时间最早的数据去执行，<strong>跑完整遍才返回</strong>。</li>
-    <li>结束由数据的 <code>finalFlag</code> 触发（配 <code>FlagExitControlComponent</code>）；漏发 final 标记会让回测永不结束。</li>
+    <li><code>TopDownSinglePassIterationApp&lt;Env&gt;</code> 是<strong>单线程</strong>的（<code>PossiblyMultiThreaded = false</code>）。</li>
+    <li>时间由<strong>数据自带的时间戳</strong>驱动，不使用挂钟。</li>
+    <li>执行方向是<strong>正向推送</strong>：importer 把数据推进一个<strong>按时间排序的全局优先队列</strong>；<code>finalize()</code> 内部是一个「<code>while (env-&gt;running()) runOneStep(env)</code>」的循环，每次都从队首取出<strong>时间最早</strong>的那条数据去执行，执行完继续往下游推、又产生新的时间点进入队列。</li>
+    <li><strong><code>finalize()</code> 跑完整遍才返回</strong>，不需要 terminationController 阻塞。</li>
+    <li>「跑完整遍」由<strong>数据的 final 标记</strong>触发：importer 数据耗尽时发送一条 <code>finalFlag=true</code> 的包，<code>FlagExitControlComponent</code> 感知后 <code>running()</code> 变为 false，循环结束。漏发 final 标记会导致回测永不结束，这是最常见的错误之一。</li>
   </ul>
 
   <div class="table-wrap"><table>
@@ -652,15 +904,52 @@ int main() {
     <tbody>
       <tr><td><strong>时间来源</strong></td><td>挂钟（真实时间）</td><td>数据自带的时间戳</td></tr>
       <tr><td><strong>线程</strong></td><td>取决于 importer（可能多线程）</td><td>单线程</td></tr>
+      <tr><td><strong>数据怎么推</strong></td><td>importer 调用 publish（线程循环 / 事件回调 / 同步推送均可）</td><td>全部数据进时间排序的优先队列，runOneStep 逐条取最早时间执行</td></tr>
       <tr><td><strong>finalize()</strong></td><td>启动后立即返回</td><td>跑完整遍才返回</td></tr>
       <tr><td><strong>结束方式</strong></td><td><code>terminationController</code>（超时/时刻/信号）</td><td>final 标记 + <code>FlagExitControlComponent</code></td></tr>
       <tr><td><strong>典型用途</strong></td><td>上线运行</td><td>回测、验证</td></tr>
     </tbody>
   </table></div>
 
-  <div class="callout"><p><strong>该设计的价值在于：业务逻辑编写一次，即可在实时上线与回测验证中共用同一份图。</strong>差别只在环境中的时钟组件，以及数据源的时间窗口——实时用「现在」，回测用一段固定的历史时间。示例 ex4 完整演示。</p></div>
+  <h3>importer / exporter 的实现</h3>
+  <p><strong>importer</strong>（把外部数据引入图）的常见实现方式有：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// 方式 1：继承 AbstractImporter&lt;T&gt;，在 start() 中循环 publish
+class MySource : public M::AbstractImporter&lt;int&gt; {
+public:
+    void start(Env *env) override {              // finalize 时被调用
+        std::thread([this, env]() {
+            for (int i = 0; i &lt; 5; ++i) {
+                this-&gt;publish(env, i, /*finalFlag=*/(i == 4));  // 推数据 + final 标记
+            }
+        }).detach();
+    }
+};
+auto imp = M::importer(new MySource());
 
-  <div class="callout"><p><strong>如何选择：</strong>上线运行选 <code>RealTimeApp</code>（时间来自挂钟，并发能力取决于 importer）；用历史数据复跑、验证业务逻辑选 <code>TopDownSinglePassIterationApp</code>（时间来自数据时间戳，单线程按时间顺序执行）。</p></div>
+// 方式 2：用 uniformSimpleImporter 工厂 + lambda
+auto imp = M::uniformSimpleImporter&lt;int&gt;(
+    [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
+        return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), 42, false } } };
+    });  // 返回 (是否继续, 数据包)
+
+// 时钟驱动：AppClockHelper 按 App 类型自动挑实时钟/回测钟
+auto imp = basic::AppClockHelper&lt;M&gt;::Importer
+    ::createRecurringClockImporter&lt;std::string&gt;(start, end, 1s, factory);</code></pre></div>
+  <p><strong>exporter</strong>（把数据送出图外）类似：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// 方式 1：继承 AbstractExporter&lt;T&gt;，实现 handle()
+class Printer : public M::AbstractExporter&lt;int&gt; {
+public:
+    void handle(M::InnerData&lt;int&gt; &amp;&amp;x) override {  // 每条到达都调用
+        std::cout &lt;&lt; x.timedData.value &lt;&lt; '\n';
+    }
+};
+auto exp = M::exporter(new Printer());
+
+// 方式 2：工厂 / lambda
+auto exp = M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) { … });
+auto exp = M::pureExporter&lt;int&gt;([](int &amp;&amp;d) { … });</code></pre></div>
+
+  <div class="callout"><p><strong>该设计的价值在于：业务逻辑编写一次，即可在实时上线与回测验证中共用同一份图。</strong>唯一的差别是环境中的时钟组件，以及数据源的时间窗口——实时使用「现在」，回测使用一段固定的历史时间。示例 ex4 完整演示了这一点。</p></div>
 </section>
 
 <section id="examples">

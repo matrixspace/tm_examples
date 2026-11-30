@@ -41,8 +41,7 @@
   - 后续修订（用户要求）：图连接章节把「注册」和「连接」拆成两个独立小节——「第一步：注册节点（起名）」（registerImporter/registerAction/registerExporter/registerOnOrderFacility，强调只是登记、还没连边）与「第二步：连接（连边）」（connect + 句柄、execute 便捷、Source 只 move 一次、placeOrderWithFacility），接口表移到两小节之后作「接口速查」。
   - 后续修订（用户要求）：「第二步：连接」内部再按三步讲解——① `Source<T>`/`Sink<T>` 的句柄结构（记住类型 T、`clone()`、`registeredNodeName()`，Source 只能 move 一次）；② 节点如何转换成句柄（`importerAsSource`/`actionAsSource`/`actionAsSink`/`exporterAsSink`）；③ 用 `connect(source, sink)` 连成边（类型不匹配编译期报错）。
   - 后续修订（用户要求）：图连接章节补「④ 多输入/多输出节点的连接」——多输入（输入端 variant）用多次 `execute(action, source)` 逐路接；多输出（输出端 variant）用 `connect_N_I`（`connect_2_0`/`connect_2_1` 把 variant 源的第 0/1 路接到 typed sink）；输出 tuple 作单个值接、要拆用 `dispatchTupleAction`，liftMulti 同类型多输出无需特殊连接。
-  - 后续修订（用户要求：重新梳理、面向初学者快速上手）：整体精简，去掉进阶功能/接口——① 节点章节去掉 `AbstractImporter/AbstractExporter/AbstractAction/AbstractOnOrderFacility` 接口定义、action 四张 lift 卡片、`AbstractAction` 自定义继承、facility 三捆绑表、多进多出表、N 输入 lift，四种节点只留 2D 图 + 语义 + 基本创建方式（`constFirstPushImporter`/`uniformSimpleImporter`/`pureExporter`/`simpleExporter`/`liftPure`/`liftPureOnOrderFacility`），进阶内容收成一句 callout；② 图连接章节去掉 Source/Sink 结构 ①②③ 细分、多输入多输出连接、接口速查表，合并为「注册两步 + connect 基本 + 进阶一句」；③ 运行模式去掉 executor 小节和 importer/exporter 三种实现详解，简化为实时/回测各自三要点 + 对比表；④ 第一个程序的 App 类型由四选一简化为二选一、数据结构段落简化。页面代码块 24→12、表格 7→3、SVG 10→5。
-  - 后续修订（修正一次误提交）：上述精简（commit `0115543`）被本会话基于旧版本的提交意外还原，已恢复到精简版，并在其上重新应用两处仍有价值的内部结构优化——「第一个程序」节末补「构建与运行」命令、「运行模式」节末补「如何选择」callout。
+  - 后续修订（用户要求）：action 章节按「输入/输出形式」重组——标题改为「action 的 lift：按输入/输出形式区分」，先讲输入维度（单输入 A vs 多输入 variant + 数字后缀），再看输出形式四卡（liftPure 必产出 / liftMaybe 可能不产出 / liftMulti 输出多个 / liftPure 返回 variant）；原在节点章节末尾的「多输入：N 输入 lift」整段移入 action 章节（4 张输出卡之后），末尾「多进多出怎么建模」表保留作速查。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。
