@@ -723,79 +723,140 @@ r.connect_2_1(std::move(src), r.exporterAsSink(sinkB));   // 第 1 路 → Sink&
 <section id="review">
   <div class="eyebrow">贯穿回顾</div>
   <h2>综合示例：一个图用上所有节点</h2>
-  <p>下面用一个完整的示例（对应 <code>ex7_all_nodes</code>）回顾前面讲过的所有节点与连接方式。数据沿这条流水线流动：<code>numbers</code>（importer）→ <code>double</code>（action）→ <code>makeOrder</code>（action）→ <code>square</code>（facility）→ <code>print</code>（exporter）。</p>
+  <p>下面用一个完整的示例（对应 <code>ex7_all_nodes</code>）回顾前面讲过的所有节点类型与连接方式，以及 action 的多种输入/输出形式。它包含两条支线：</p>
+  <ul>
+    <li><strong>主流水线</strong>：<code>numbers</code>（importer）→ <code>expand</code>（liftMulti 多输出）→ <code>onlyEven</code>（liftMaybe 可能不产出）→ <code>makeKey</code>（liftPure 单入单出）→ <code>square</code>（facility）→ <code>print</code>（exporter）。</li>
+    <li><strong>多输入 / 多输出分支</strong>：<code>tags</code>（importer）与 <code>numbers</code> 的副本汇入 <code>merge</code>（liftPure2 多输入），再经 <code>classify</code>（输出 variant 多输出）分流到 <code>printInt</code> / <code>printStr</code> 两个 exporter。</li>
+  </ul>
 
   <figure style="margin:1rem 0">
-    <svg viewBox="0 0 700 110" role="img" aria-label="综合示例图：numbers 导入节点产出 int，double 动作翻倍，makeOrder 动作包装成 Key，square 按单设施求平方，print 导出节点打印">
+    <svg viewBox="0 0 760 225" role="img" aria-label="综合示例图：主流水线 numbers→expand→onlyEven→makeKey→square→print；分支 tags 与 numbers 汇入 merge，经 classify 分流到 printInt/printStr">
       <defs><marker id="rv-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
-      <ellipse cx="70" cy="55" rx="50" ry="28" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
-      <text x="70" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">numbers</text>
-      <text x="70" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">importer</text>
-      <rect x="150" y="32" width="96" height="46" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
-      <text x="198" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">double</text>
-      <text x="198" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">action ×2</text>
-      <rect x="290" y="32" width="96" height="46" rx="12" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
-      <text x="338" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">makeOrder</text>
-      <text x="338" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">action</text>
-      <polygon points="446,55 458,31 482,31 494,55 482,79 458,79" fill="var(--fac)" opacity=".16" stroke="var(--fac)" stroke-width="2"></polygon>
-      <text x="470" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">square</text>
-      <text x="470" y="68" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">facility</text>
-      <rect x="540" y="32" width="96" height="46" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
-      <text x="588" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">print</text>
-      <text x="588" y="67" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">exporter</text>
-      <line x1="120" y1="55" x2="150" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
-      <text x="135" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">int</text>
-      <line x1="246" y1="55" x2="290" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
-      <text x="268" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">int</text>
-      <line x1="386" y1="55" x2="446" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
-      <text x="416" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">Key&lt;int&gt;</text>
-      <line x1="494" y1="55" x2="540" y2="55" stroke="currentColor" stroke-width="2" marker-end="url(#rv-arr)"></line>
-      <text x="517" y="45" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">KeyedData</text>
+      <!-- 主流水线（第一行） -->
+      <ellipse cx="50" cy="50" rx="46" ry="26" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
+      <text x="50" y="46" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">numbers</text>
+      <text x="50" y="62" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">importer</text>
+      <rect x="120" y="30" width="92" height="40" rx="10" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="166" y="47" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">expand</text>
+      <text x="166" y="61" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">liftMulti</text>
+      <rect x="250" y="30" width="92" height="40" rx="10" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="296" y="47" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">onlyEven</text>
+      <text x="296" y="61" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">liftMaybe</text>
+      <rect x="380" y="30" width="92" height="40" rx="10" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="426" y="47" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">makeKey</text>
+      <text x="426" y="61" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">liftPure</text>
+      <polygon points="506,50 518,28 542,28 554,50 542,72 518,72" fill="var(--fac)" opacity=".16" stroke="var(--fac)" stroke-width="2"></polygon>
+      <text x="530" y="47" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">square</text>
+      <text x="530" y="62" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">facility</text>
+      <rect x="590" y="30" width="90" height="40" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+      <text x="635" y="47" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">print</text>
+      <text x="635" y="61" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">exporter</text>
+      <line x1="96" y1="50" x2="120" y2="50" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="108" y="42" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">int</text>
+      <line x1="212" y1="50" x2="250" y2="50" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="231" y="42" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">int</text>
+      <line x1="342" y1="50" x2="380" y2="50" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="361" y="42" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">int</text>
+      <line x1="472" y1="50" x2="506" y2="50" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="489" y="42" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">Key</text>
+      <line x1="554" y1="50" x2="590" y2="50" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="572" y="42" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">KeyedData</text>
+
+      <!-- 多输入/多输出分支（第二行） -->
+      <ellipse cx="50" cy="165" rx="46" ry="26" fill="var(--imp)" opacity=".16" stroke="var(--imp)" stroke-width="2"></ellipse>
+      <text x="50" y="161" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">tags</text>
+      <text x="50" y="177" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">importer</text>
+      <rect x="200" y="145" width="92" height="40" rx="10" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="246" y="162" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">merge</text>
+      <text x="246" y="176" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">liftPure2 多输入</text>
+      <rect x="380" y="145" width="92" height="40" rx="10" fill="var(--act)" opacity=".16" stroke="var(--act)" stroke-width="2"></rect>
+      <text x="426" y="162" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">classify</text>
+      <text x="426" y="176" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">输出 variant</text>
+      <rect x="565" y="120" width="86" height="34" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+      <text x="608" y="141" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">printInt</text>
+      <rect x="565" y="180" width="86" height="34" rx="8" fill="var(--exp)" opacity=".16" stroke="var(--exp)" stroke-width="2"></rect>
+      <text x="608" y="201" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">printStr</text>
+      <line x1="96" y1="165" x2="200" y2="165" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="148" y="157" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">string</text>
+      <path d="M50,76 L50,135 L200,150" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#rv-arr)"></path>
+      <text x="118" y="120" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">int（clone）</text>
+      <line x1="292" y1="165" x2="380" y2="165" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="336" y="157" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">string</text>
+      <line x1="472" y1="158" x2="565" y2="130" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="520" y="128" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">分支 0 int</text>
+      <line x1="472" y1="172" x2="565" y2="202" stroke="currentColor" stroke-width="1.6" marker-end="url(#rv-arr)"></line>
+      <text x="520" y="215" text-anchor="middle" font-size="9" fill="currentColor" opacity=".7">分支 1 string</text>
     </svg>
-    <figcaption>每个节点的形状与颜色对应其类型（椭圆=importer、圆角矩形=action、六边形=facility、矩形=exporter），边上的标签是该段边交换的数据类型。</figcaption>
+    <figcaption>主流水线（上行）覆盖节点类型与 liftMulti / liftMaybe / liftPure；下行分支演示多输入（merge，虚线为 numbers 的 clone）与多输出（classify 输出 variant 分流）。</figcaption>
   </figure>
 
   <div class="graph3d-wrap">
     <div id="graph3d-ex7"></div>
-    <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子上的数字是真实数值：n → 2n → 订单 2n → 结果 (2n)²</div>
+    <div class="graph3d-hint">拖动旋转 · 滚轮缩放 · 粒子上的数字是真实数值：n → {n, n+10} → 只留偶数 → 订单 → 结果平方</div>
   </div>
 
   <div class="table-wrap"><table>
     <thead><tr><th>节点</th><th>类型</th><th>作用</th><th>数据（进 → 出）</th></tr></thead>
     <tbody>
       <tr><td><code>numbers</code></td><td><span class="pill green">importer</span></td><td>每 500ms 产出一个递增整数</td><td>→ <code>int</code></td></tr>
-      <tr><td><code>double</code></td><td><span class="pill blue">action</span></td><td>翻倍</td><td><code>int</code> → <code>int</code></td></tr>
-      <tr><td><code>makeOrder</code></td><td><span class="pill blue">action</span></td><td>包装成带标签的订单</td><td><code>int</code> → <code>Key&lt;int&gt;</code></td></tr>
+      <tr><td><code>tags</code></td><td><span class="pill green">importer</span></td><td>每 1s 产出一个字符串标签</td><td>→ <code>string</code></td></tr>
+      <tr><td><code>expand</code></td><td><span class="pill blue">action · liftMulti</span></td><td>一次产出多个（<code>{x, x+10}</code>）</td><td><code>int</code> → <code>int</code>（多个）</td></tr>
+      <tr><td><code>onlyEven</code></td><td><span class="pill blue">action · liftMaybe</span></td><td>只保留偶数（奇数不产出）</td><td><code>int</code> → <code>int</code>（可能不产出）</td></tr>
+      <tr><td><code>makeKey</code></td><td><span class="pill blue">action · liftPure</span></td><td>包装成带标签的订单</td><td><code>int</code> → <code>Key&lt;int&gt;</code></td></tr>
       <tr><td><code>square</code></td><td><span class="pill magenta">facility</span></td><td>按单求平方</td><td><code>Key&lt;int&gt;</code> → <code>KeyedData&lt;int,int&gt;</code></td></tr>
       <tr><td><code>print</code></td><td><span class="pill copper">exporter</span></td><td>打印订单与结果</td><td><code>KeyedData&lt;int,int&gt;</code> →</td></tr>
+      <tr><td><code>merge</code></td><td><span class="pill blue">action · liftPure2 多输入</span></td><td>合并 int 流与 string 流</td><td><code>variant&lt;int,string&gt;</code> → <code>string</code></td></tr>
+      <tr><td><code>classify</code></td><td><span class="pill blue">action · 输出 variant</span></td><td>按内容分流成 int 或 string</td><td><code>string</code> → <code>variant&lt;int,string&gt;</code></td></tr>
+      <tr><td><code>printInt / printStr</code></td><td><span class="pill copper">exporter</span></td><td>分别打印整数 / 字符串分支</td><td>… →</td></tr>
     </tbody>
   </table></div>
 
   <h3>造节点 + 注册 + 连边</h3>
-  <div class="codeblock"><pre><code class="language-cpp">// 造节点
-auto numbers   = M::uniformSimpleImporter&lt;int&gt;(/* 每隔 500ms 产出一个递增整数 */);
-auto doubleIt  = M::liftPure&lt;int&gt;([](int x) { return x * 2; });              // action
-auto makeOrder = M::liftPure&lt;int&gt;([](int x) { return M::Key&lt;int&gt;(x); });   // action：int → Key&lt;int&gt;
-auto square    = M::liftPureOnOrderFacility&lt;int&gt;([](int o) { return o * o; }); // facility
-auto print     = M::simpleExporter&lt;M::KeyedData&lt;int,int&gt;&gt;(/* 打印订单 → 结果 */);
+  <div class="codeblock"><pre><code class="language-cpp">// —— 造节点（含各种 lift 形式）——
+auto numbers  = M::uniformSimpleImporter&lt;int&gt;(/* 每 500ms 产出递增整数 */);
+auto tags     = M::uniformSimpleImporter&lt;std::string&gt;(/* 每 1s 产出字符串标签 */);
+auto expand   = M::liftMulti&lt;int&gt;([](int x) { return std::vector&lt;int&gt;{x, x+10}; });   // 多输出
+auto onlyEven = M::liftMaybe&lt;int&gt;([](int x) -&gt; std::optional&lt;int&gt; { … });            // 可能不产出
+auto makeKey  = M::liftPure&lt;int&gt;([](int x) { return M::Key&lt;int&gt;(x); });             // 单入单出
+auto square   = M::liftPureOnOrderFacility&lt;int&gt;([](int o) { return o*o; });            // facility
+auto merge    = M::liftPure2&lt;int,std::string&gt;(/* variant&lt;int,string&gt; → string */); // 多输入
+auto classify = M::liftPure&lt;std::string&gt;(/* string → variant&lt;int,string&gt; */);     // 输出 variant
+auto print    = M::simpleExporter&lt;M::KeyedData&lt;int,int&gt;&gt;(/* 打印订单 → 结果 */);
+auto printInt = M::simpleExporter&lt;int&gt;(/* 打印整数分支 */);
+auto printStr = M::simpleExporter&lt;std::string&gt;(/* 打印字符串分支 */);
 
-// 注册（起名）
-r.registerImporter("numbers", numbers);
-r.registerAction("double", doubleIt);
-r.registerAction("makeOrder", makeOrder);
-r.registerOnOrderFacility("square", square);
-r.registerExporter("print", print);
+// —— 注册 ——
+r.registerImporter("numbers", numbers);   r.registerImporter("tags", tags);
+r.registerAction("expand", expand);       r.registerAction("onlyEven", onlyEven);
+r.registerAction("makeKey", makeKey);     r.registerOnOrderFacility("square", square);
+r.registerAction("merge", merge);         r.registerAction("classify", classify);
+r.registerExporter("print", print);       r.registerExporter("printInt", printInt);
+r.registerExporter("printStr", printStr);
 
-// 连边：先转成 Source / Sink 句柄，再 connect；经过 facility 用 placeOrderWithFacility
-auto numbersSrc = r.importerAsSource(numbers);    // 转成 Source（numbers 的输出端）
-auto doubleIn   = r.actionAsSink(doubleIt);       // 转成 Sink（double 的输入端）
-auto doubleOut  = r.actionAsSource(doubleIt);     // 转成 Source（double 的输出端）
-auto orderIn    = r.actionAsSink(makeOrder);      // 转成 Sink（makeOrder 的输入端）
-r.connect(std::move(numbersSrc), doubleIn);       // numbers → double
-r.connect(std::move(doubleOut), orderIn);         // double → makeOrder
-auto orderOut = r.actionAsSource(makeOrder);      // 转成 Source（makeOrder 的输出端）
-auto printIn  = r.exporterAsSink(print);          // 转成 Sink（print 的输入端）
-r.placeOrderWithFacility(std::move(orderOut), square, printIn);   // makeOrder → square → print</code></pre></div>
+// —— 连边：先转 Source / Sink 句柄，再 connect ——
+// 主流水线：numbers → expand → onlyEven → makeKey → square → print
+auto numbersSrc = r.importerAsSource(numbers);
+auto numbersForMerge = numbersSrc.clone();          // 给多输入分支用
+auto expandIn  = r.actionAsSink(expand);
+auto expandOut = r.actionAsSource(expand);
+auto evenIn    = r.actionAsSink(onlyEven);
+auto evenOut   = r.actionAsSource(onlyEven);
+auto keyIn     = r.actionAsSink(makeKey);
+auto keyOut    = r.actionAsSource(makeKey);
+auto printIn   = r.exporterAsSink(print);
+r.connect(std::move(numbersSrc), expandIn);
+r.connect(std::move(expandOut), evenIn);
+r.connect(std::move(evenOut), keyIn);
+r.placeOrderWithFacility(std::move(keyOut), square, printIn);
+// 多输入分支：numbers 与 tags 汇入 merge（逐路接）
+auto mergeOut = r.execute(merge, std::move(numbersForMerge));   // 第 0 路 int
+r.execute(merge, r.importerAsSource(tags));                     // 第 1 路 string
+// 多输出分支：classify 输出 variant，按类型分流
+auto classifyIn  = r.actionAsSink(classify);
+auto classifyOut = r.actionAsSource(classify);
+r.connect(std::move(mergeOut), classifyIn);
+r.connect_2_0(classifyOut.clone(), r.exporterAsSink(printInt));   // 分支 0 → int
+r.connect_2_1(std::move(classifyOut), r.exporterAsSink(printStr)); // 分支 1 → string</code></pre></div>
 
   <details class="codeblock">
     <summary>完整源码（ex7_all_nodes/main.cpp）</summary>
@@ -803,13 +864,15 @@ r.placeOrderWithFacility(std::move(orderOut), square, printIn);   // makeOrder �
 #include &lt;tm_kit/infra/RealTimeApp.hpp&gt;
 #include &lt;tm_kit/infra/Environments.hpp&gt;
 #include &lt;tm_kit/infra/TerminationController.hpp&gt;
-
 #include &lt;tm_kit/basic/SpdLoggingComponent.hpp&gt;
 #include &lt;tm_kit/basic/IntIDComponent.hpp&gt;
 #include &lt;tm_kit/basic/real_time_clock/ClockComponent.hpp&gt;
-
 #include &lt;sstream&gt;
 #include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;variant&gt;
+#include &lt;optional&gt;
+#include &lt;string&gt;
 
 using namespace dev::cd606::tm;
 
@@ -826,20 +889,45 @@ int main() {
     Env env;
     R r(&amp;env);
 
-    // ① importer：每隔 500ms 产出一个递增整数
+    // importer：每 500ms 产出一个递增整数 n
     auto numbers = M::uniformSimpleImporter&lt;int&gt;(
         [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;int&gt;&gt; {
             static int n = 0;
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             return { true, M::InnerData&lt;int&gt;{ env, { env-&gt;now(), (n++), false } } };
         });
-    // ② action：翻倍
-    auto doubleIt = M::liftPure&lt;int&gt;([](int x) { return x * 2; });
-    // ③ action：包装成带标签的订单 Key&lt;int&gt;
-    auto makeOrder = M::liftPure&lt;int&gt;([](int x) { return M::Key&lt;int&gt;(x); });
-    // ④ facility：按单求平方
+    // importer：每 1s 产出一个字符串标签
+    auto tags = M::uniformSimpleImporter&lt;std::string&gt;(
+        [](Env *env) -&gt; std::tuple&lt;bool, M::Data&lt;std::string&gt;&gt; {
+            static int n = 0;
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            return { true, M::InnerData&lt;std::string&gt;{ env, { env-&gt;now(), "tag-" + std::to_string(n++), false } } };
+        });
+
+    // liftMulti：一次产出多个（{x, x+10}）
+    auto expand = M::liftMulti&lt;int&gt;([](int x) { return std::vector&lt;int&gt;{ x, x + 10 }; });
+    // liftMaybe：只保留偶数（奇数不产出）
+    auto onlyEven = M::liftMaybe&lt;int&gt;([](int x) -&gt; std::optional&lt;int&gt; {
+        return (x % 2 == 0) ? std::optional&lt;int&gt;{ x } : std::nullopt;
+    });
+    // liftPure：包装成带标签的订单 Key&lt;int&gt;
+    auto makeKey = M::liftPure&lt;int&gt;([](int x) { return M::Key&lt;int&gt;(x); });
+    // facility：按单求平方
     auto square = M::liftPureOnOrderFacility&lt;int&gt;([](int order) { return order * order; });
-    // ⑤ exporter：打印"订单 → 结果"
+
+    // liftPure2（多输入）：把 int 流和 string 流合并成 string
+    auto merge = M::liftPure2&lt;int, std::string&gt;(
+        [](std::variant&lt;int, std::string&gt; v) -&gt; std::string {
+            if (std::holds_alternative&lt;int&gt;(v)) return "num " + std::to_string(std::get&lt;int&gt;(v));
+            else return std::get&lt;std::string&gt;(v);
+        });
+    // liftPure 返回 variant（多输出）：按内容分成 int 或 string
+    auto classify = M::liftPure&lt;std::string&gt;([](std::string s) -&gt; std::variant&lt;int, std::string&gt; {
+        if (s.rfind("num ", 0) == 0) return std::stoi(s.substr(4));
+        else return s;
+    });
+
+    // exporter
     auto print = M::simpleExporter&lt;M::KeyedData&lt;int,int&gt;&gt;(
         [](M::InnerData&lt;M::KeyedData&lt;int,int&gt;&gt; &amp;&amp;x) {
             std::ostringstream oss;
@@ -847,24 +935,48 @@ int main() {
                 &lt;&lt; " → 结果 " &lt;&lt; x.timedData.value.data;
             x.environment-&gt;log(infra::LogLevel::Info, oss.str());
         });
+    auto printInt = M::simpleExporter&lt;int&gt;([](M::InnerData&lt;int&gt; &amp;&amp;x) {
+        std::ostringstream oss; oss &lt;&lt; "整数分支：" &lt;&lt; x.timedData.value;
+        x.environment-&gt;log(infra::LogLevel::Info, oss.str());
+    });
+    auto printStr = M::simpleExporter&lt;std::string&gt;([](M::InnerData&lt;std::string&gt; &amp;&amp;x) {
+        std::ostringstream oss; oss &lt;&lt; "字符串分支：" &lt;&lt; x.timedData.value;
+        x.environment-&gt;log(infra::LogLevel::Info, oss.str());
+    });
 
-    // 注册（起名）
-    r.registerImporter("numbers", numbers);
-    r.registerAction("double", doubleIt);
-    r.registerAction("makeOrder", makeOrder);
-    r.registerOnOrderFacility("square", square);
-    r.registerExporter("print", print);
+    // 注册
+    r.registerImporter("numbers", numbers);   r.registerImporter("tags", tags);
+    r.registerAction("expand", expand);       r.registerAction("onlyEven", onlyEven);
+    r.registerAction("makeKey", makeKey);     r.registerOnOrderFacility("square", square);
+    r.registerAction("merge", merge);         r.registerAction("classify", classify);
+    r.registerExporter("print", print);       r.registerExporter("printInt", printInt);
+    r.registerExporter("printStr", printStr);
 
-    // 连边：先转成 Source / Sink 句柄，再 connect；经过 facility 用 placeOrderWithFacility
+    // 连边：先转 Source / Sink 句柄，再 connect
     auto numbersSrc = r.importerAsSource(numbers);
-    auto doubleIn   = r.actionAsSink(doubleIt);
-    auto doubleOut  = r.actionAsSource(doubleIt);
-    auto orderIn    = r.actionAsSink(makeOrder);
-    r.connect(std::move(numbersSrc), doubleIn);
-    r.connect(std::move(doubleOut), orderIn);
-    auto orderOut = r.actionAsSource(makeOrder);
-    auto printIn  = r.exporterAsSink(print);
-    r.placeOrderWithFacility(std::move(orderOut), square, printIn);
+    auto numbersForMerge = numbersSrc.clone();
+    auto expandIn  = r.actionAsSink(expand);
+    auto expandOut = r.actionAsSource(expand);
+    auto evenIn    = r.actionAsSink(onlyEven);
+    auto evenOut   = r.actionAsSource(onlyEven);
+    auto keyIn     = r.actionAsSink(makeKey);
+    auto keyOut    = r.actionAsSource(makeKey);
+    auto printIn   = r.exporterAsSink(print);
+    r.connect(std::move(numbersSrc), expandIn);
+    r.connect(std::move(expandOut), evenIn);
+    r.connect(std::move(evenOut), keyIn);
+    r.placeOrderWithFacility(std::move(keyOut), square, printIn);
+
+    // 多输入分支
+    auto mergeOut = r.execute(merge, std::move(numbersForMerge));   // 第 0 路 int
+    r.execute(merge, r.importerAsSource(tags));                     // 第 1 路 string
+
+    // 多输出分支
+    auto classifyIn  = r.actionAsSink(classify);
+    auto classifyOut = r.actionAsSource(classify);
+    r.connect(std::move(mergeOut), classifyIn);
+    r.connect_2_0(classifyOut.clone(), r.exporterAsSink(printInt));   // 分支 0 → int
+    r.connect_2_1(std::move(classifyOut), r.exporterAsSink(printStr)); // 分支 1 → string
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(3) });
@@ -873,7 +985,7 @@ int main() {
 }</code></pre>
   </details>
 
-  <div class="callout"><p><strong>回顾要点：</strong>① importer 是源头、exporter 是终点，action 是中间的变换，facility 是带标签的按单响应；② 数据在每条边上都有明确类型（本页开头的「数据结构」）；③ action 之间的边用 <code>connect(source, actionAsSink)</code>，经过 facility 用 <code>placeOrderWithFacility</code>；④ 所有节点先 <code>registerXxx</code> 注册，再拿 source/sink 句柄连边。完整程序见 <code>tm_examples/tutorial/ex7_all_nodes/</code>。</p></div>
+  <div class="callout"><p><strong>回顾要点：</strong>① importer 是源头、exporter 是终点、action 是变换、facility 是按单响应；② action 有单入单出（liftPure）、可能不产出（liftMaybe）、输出多个（liftMulti）、多输入（liftPure2）、输出 variant（liftPure 返回 variant）等输入/输出形式；③ 边上的数据类型明确（本页开头的「数据结构」）；④ 连边先转 Source/Sink 句柄再 connect，多输入用多次 execute 逐路接，variant 输出用 connect_N_I 分流，facility 用 placeOrderWithFacility；⑤ 所有节点先 registerXxx 注册。完整程序见 <code>tm_examples/tutorial/ex7_all_nodes/</code>。</p></div>
 
   <p class="cmd">ninja -C builddir_release -j4 tutorial/ex7_all_nodes/ex7_all_nodes &amp;&amp; ./tutorial/ex7_all_nodes/ex7_all_nodes</p>
 </section>
@@ -1263,11 +1375,12 @@ if (paradigmTabs) {
     return g;
   }
   var nodes = [
-    { name: 'numbers', type: 'imp', pos: [-5, 0, 0] },
-    { name: 'double', type: 'act', pos: [-2.5, 0, 0] },
-    { name: 'makeOrder', type: 'act', pos: [0, 0, 0] },
-    { name: 'square', type: 'fac', pos: [2.5, 0, 0] },
-    { name: 'print', type: 'exp', pos: [5, 0, 0] }
+    { name: 'numbers',  type: 'imp', pos: [-6.5, 0, 0] },
+    { name: 'expand',   type: 'act', pos: [-4, 0, 0] },
+    { name: 'onlyEven', type: 'act', pos: [-1.5, 0, 0] },
+    { name: 'makeKey',  type: 'act', pos: [1, 0, 0] },
+    { name: 'square',   type: 'fac', pos: [3.5, 0, 0] },
+    { name: 'print',    type: 'exp', pos: [6, 0, 0] }
   ];
   var gears = [];
   nodes.forEach(function(n){
@@ -1283,9 +1396,10 @@ if (paradigmTabs) {
   // 边 + 数据（真实数值）
   var edgeData = [
     { from: 0, to: 1, color: 0x14B8C4, labels: ['0', '1', '2'] },
-    { from: 1, to: 2, color: 0x8B5CF6, labels: ['0', '2', '4'] },
-    { from: 2, to: 3, color: 0xF59E0B, labels: ['订单 0', '订单 2', '订单 4'] },
-    { from: 3, to: 4, color: 0xEC4899, labels: ['结果 0', '结果 4', '结果 16'] }
+    { from: 1, to: 2, color: 0x8B5CF6, labels: ['0,10', '1,11', '2,12'] },
+    { from: 2, to: 3, color: 0xF59E0B, labels: ['0', '10', '2'] },
+    { from: 3, to: 4, color: 0xEC4899, labels: ['订单 0', '订单 10', '订单 2'] },
+    { from: 4, to: 5, color: 0x22C55E, labels: ['结果 0', '结果 100', '结果 4'] }
   ];
   edgeData.forEach(function(e){
     var a = new THREE.Vector3(nodes[e.from].pos[0], nodes[e.from].pos[1], nodes[e.from].pos[2]);
@@ -1312,7 +1426,7 @@ if (paradigmTabs) {
   });
 
   var dragging = false, lastX = 0, lastY = 0;
-  var rotX = 0.26, rotY = 0, dist = 13.5;
+  var rotX = 0.26, rotY = 0, dist = 16;
   function applyCamera(){
     camera.position.set(Math.sin(rotY) * Math.cos(rotX) * dist, Math.sin(rotX) * dist, Math.cos(rotY) * Math.cos(rotX) * dist);
     camera.lookAt(0, 0.2, 0);
