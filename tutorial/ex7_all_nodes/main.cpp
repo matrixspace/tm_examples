@@ -7,7 +7,7 @@
 // 用到的接口：
 //   造节点   M::uniformSimpleImporter / M::liftPure / M::liftPureOnOrderFacility / M::simpleExporter
 //   注册     r.registerImporter / r.registerAction / r.registerOnOrderFacility / r.registerExporter
-//   连边     r.execute（action 链）、r.placeOrderWithFacility（facility）
+//   连边     r.connect（action 之间的边）、r.placeOrderWithFacility（facility）
 
 #include <tm_kit/infra/WithTimeData.hpp>
 #include <tm_kit/infra/RealTimeApp.hpp>
@@ -66,12 +66,12 @@ int main() {
     r.registerExporter("print", print);
 
     // 连边：numbers → double → makeOrder → square(facility) → print
-    auto doubled = r.execute(doubleIt, r.importerAsSource(numbers));       // action 链
-    auto orders = r.execute(makeOrder, std::move(doubled));                // action 链
-    r.placeOrderWithFacility(                                             // facility
-        std::move(orders)                                                 // 订单源
-        , square                                                          // 按单设施
-        , r.exporterAsSink(print)                                         // 响应去向
+    r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));    // action 的边
+    r.connect(r.actionAsSource(doubleIt), r.actionAsSink(makeOrder));    // action 的边
+    r.placeOrderWithFacility(                                           // facility
+        r.actionAsSource(makeOrder)                                     // 订单源
+        , square                                                        // 按单设施
+        , r.exporterAsSink(print)                                       // 响应去向
     );
 
     r.finalize();

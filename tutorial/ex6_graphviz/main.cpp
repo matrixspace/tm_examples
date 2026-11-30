@@ -38,7 +38,8 @@ int main() {
     r.registerImporter("numbers", importer);
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
-    r.connect(r.execute(doubleIt, r.importerAsSource(importer)), r.exporterAsSink(printer));
+    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));
+    r.connect(r.actionAsSource(doubleIt), r.exporterAsSink(printer));
 
     // 把图写成 DOT 文本（finalize 之前调用即可）
     std::ofstream ofs("ex6_graph.dot");

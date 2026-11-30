@@ -19,7 +19,7 @@
 
 ## 配套示例
 
-7 个单文件示例，每个对应教程的一节。示例都用**底层接口**（`M::liftPure` / `M::uniformSimpleImporter` / `M::simpleExporter` / `registerXxx` / `execute` / `connect` / `placeOrderWithFacility`）写就，不用 `DeclarativeGraph` / `GenericLift` 这些便捷接口（它们作为进阶内容在页面里另提）：
+7 个单文件示例，每个对应教程的一节。示例都用**底层接口**（`M::liftPure` / `M::uniformSimpleImporter` / `M::simpleExporter` / `registerXxx` / `connect` + `actionAsSource` / `actionAsSink` / `placeOrderWithFacility`）写就，不用 `DeclarativeGraph` / `GenericLift` 这些便捷接口（它们作为进阶内容在页面里另提）：
 
 | 目录 | 演示内容 |
 |---|---|

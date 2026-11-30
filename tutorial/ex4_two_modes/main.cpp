@@ -59,7 +59,8 @@ void runLogic(
     r.registerImporter("clock", importer);
     r.registerAction("addPrefix", addPrefix);
     r.registerExporter("print", print);
-    r.connect(r.execute(addPrefix, r.importerAsSource(importer)), r.exporterAsSink(print));
+    r.connect(r.importerAsSource(importer), r.actionAsSink(addPrefix));
+    r.connect(r.actionAsSource(addPrefix), r.exporterAsSink(print));
 }
 
 // 实时模式：时间来自挂钟，数据窗口是"现在起 5 秒"。

@@ -56,13 +56,9 @@ int main() {
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
 
-    // ③ 连边：
-    //   importerAsSource 拿 importer 的输出端，execute 把 action 接上去得到新的源头，
-    //   exporterAsSink 拿 exporter 的输入端，connect 把源头和去向连成一条边。
-    r.connect(
-        r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
-        , r.exporterAsSink(printer)                          // doubleIt → print
-    );
+    // ③ 连边：connect(上游输出, 下游输入)
+    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+    r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print
 
     // ④ 校验图、启动图
     r.finalize();

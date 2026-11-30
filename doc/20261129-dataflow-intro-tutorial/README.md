@@ -37,6 +37,7 @@
   - 后续修订（用户纠错）：修正运行模式章节对 RealTimeApp 的错误描述——RealTimeApp 的 `PossiblyMultiThreaded=true` 只表示「允许并发」（节点加锁），框架本身不创建线程；是否多线程、数据如何产生完全取决于 importer 的 `start()` 实现（可线程循环 publish / 事件回调 / 同步推送后返回）。同步修正了对比表「线程」「数据怎么推」两行，以及「App 类型」卡片、ex1 代码注释、App 类型段里「实时多线程」的表述。
   - 后续修订（用户要求）：运行模式 RealTimeApp 部分补充「节点的执行器（executor）」小节（参考 tm_kit_reference `tm_infra/10-realtime-executors.md`）——ExecHandler 负责分派与时间/版本检查，executor 决定 handler 回调在哪执行；`SuggestThreaded(false/true)` 选 Inline / Threaded（默认 `DedicatedThreadExecutor`），附四种执行器对比表（Inline / DedicatedThread / SharedPool(strand) / Moodycamel）及「执行器只对 RealTimeApp 生效、回测忽略」的说明。
   - 后续修订（用户纠错+补充）：①「输出 std::variant」卡片不再用 `dispatchTupleAction` 举例（那是实现特定功能的接口），改为说明输出 variant 的接口仍是 `liftPure`/`liftMaybe`/`liftMulti`，只是 `f(A)` 的返回值是 `std::variant`（配图与代码同步更新）；② 新增「多输入：N 输入 lift」小节——多输入建模成 `std::variant`，对应带数字后缀的 lift（`liftPure2`/`liftMaybe2`/`kleisli2`，后缀=输入路数，最高 20），配两路输入汇入一张 2D 图、`liftPure2` + `std::visit` 代码示例，以及「多次 execute 把多个 source 接到同一 action」的连接方式。
+  - 后续修订（用户要求）：图连接章节改用最底层的 `connect(source, sink)` + `actionAsSource`/`actionAsSink`/`importerAsSource`/`exporterAsSink` 讲解，`execute`/`importItem`/`exportItem` 作为便捷接口顺带介绍（接口表加「层次」列，补一段说明 `execute` = connect(source, actionAsSink) 后返回 actionAsSource）。同步更新「第一个程序」、综合示例章节的连边代码，以及 ex1/ex3/ex4/ex5/ex6/ex7 示例程序（改用 `connect` + `actionAsSource`/`actionAsSink`；ex5 multi_input 仍用 `execute` 接多输入 variant），全部重新编译运行验证通过。
 - 新增 `tutorial/README.md` —— 培训材料定位 + 示例构建/运行说明。
 - 新增 `tutorial/meson.build` —— subdir 串起 6 个示例子目录。
 - 新增 `tutorial/ex1_hello_pipeline/` —— importer→action→exporter 最小流水线。

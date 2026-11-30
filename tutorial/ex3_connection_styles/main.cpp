@@ -51,8 +51,10 @@ int main() {
     // ③ 连边：numbers 一个 source 接两个下游。
     auto src = r.importerAsSource(importer);          // 拿 source
     // 分支一用 clone()（源还能再用），分支二用 std::move（最后一次用掉源）
-    r.connect(r.execute(doubleIt, src.clone()), r.exporterAsSink(print2));
-    r.connect(r.execute(tripleIt, std::move(src)), r.exporterAsSink(print3));
+    r.connect(src.clone(), r.actionAsSink(doubleIt));
+    r.connect(r.actionAsSource(doubleIt), r.exporterAsSink(print2));
+    r.connect(std::move(src), r.actionAsSink(tripleIt));
+    r.connect(r.actionAsSource(tripleIt), r.exporterAsSink(print3));
 
     // ④ 校验、启动
     r.finalize();

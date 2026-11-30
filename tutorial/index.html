@@ -291,11 +291,9 @@ int main() {
     r.registerImporter("numbers", importer);
     r.registerAction("doubleIt", doubleIt);
     r.registerExporter("print", printer);
-    // 连边：importerAsSource 拿源头，execute 接 action，connect 接 exporter
-    r.connect(
-        r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
-        , r.exporterAsSink(printer)                          // doubleIt → print
-    );
+    // 连边：connect(上游输出, 下游输入)
+    r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+    r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print
 
     r.finalize();       // 校验图、启动图
     // 实时模式下 finalize() 立即返回，用 terminationController 阻塞 3 秒
@@ -329,7 +327,7 @@ class Environment : public virtual Components... { ... };</code></pre></div>
   <p>它只做两件事：①提供所有创建节点的工厂方法（<code>M::liftPure</code>、<code>M::constFirstPushImporter</code>…）；②决定这些节点在<strong>运行期</strong>如何被调度（见「运行模式」）。业务逻辑对 <code>M</code> 模板化，更换 <code>M</code> 即更换执行语义。</p>
 
   <h3>③ AppRunner：组图中枢</h3>
-  <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>registerImporter/registerAction/registerExporter</code> 在注册节点、<code>execute/connect</code> 在连边；<code>r.finalize()</code> 校验并启动整张图。</p>
+  <p><code>infra::AppRunner&lt;M&gt; r(&amp;env)</code> 是业务代码和 App 类型之间的门面。你通过它<strong>注册节点、连边、出图、启动</strong>。上面代码里 <code>registerImporter/registerAction/registerExporter</code> 在注册节点、<code>connect</code>（配 <code>actionAsSource</code>/<code>actionAsSink</code>）在连边；<code>r.finalize()</code> 校验并启动整张图。</p>
 
   <h3>④ 数据是什么样子的：WithTime / InnerData / Key</h3>
   <p>在图上流动的不是未经包装的值，而是<strong>带时间戳的数据包</strong>：</p>
@@ -625,33 +623,35 @@ r.connect(std::move(out), r.exporterAsSink(exporter));</code></pre></div>
   <p>节点创建后，需注册到 <code>AppRunner</code> 并连接边。连接的一端为 <code>Source&lt;T&gt;</code>（数据源头句柄），另一端为 <code>Sink&lt;T&gt;</code>（数据去向句柄）。<code>AppRunner</code> 提供以下连接接口：</p>
 
   <div class="table-wrap"><table>
-    <thead><tr><th>接口</th><th>作用</th></tr></thead>
+    <thead><tr><th>接口</th><th>作用</th><th>层次</th></tr></thead>
     <tbody>
-      <tr><td><code>registerImporter/registerAction/registerExporter(name, node)</code></td><td>给节点命名并注册（出图、按名查找用）</td></tr>
-      <tr><td><code>registerOnOrderFacility(name, fac)</code></td><td>注册一个按单设施</td></tr>
-      <tr><td><code>importItem / importerAsSource</code></td><td>拿一个 importer 的输出端 <code>Source&lt;T&gt;</code></td></tr>
-      <tr><td><code>actionAsSource / actionAsSink</code></td><td>拿一个 action 的输出端 / 输入端</td></tr>
-      <tr><td><code>execute(name, action, source)</code></td><td>把一个 action 接到 source 上，得到新的 <code>Source</code>（可链式）</td></tr>
-      <tr><td><code>exporterAsSink</code></td><td>拿一个 exporter 的输入端 <code>Sink&lt;T&gt;</code></td></tr>
-      <tr><td><code>connect(source, sink)</code></td><td>把 source 和 sink 连起来，成为图里真正的「边」</td></tr>
-      <tr><td><code>exportItem(name, exporter, source)</code></td><td>把 source 接到 exporter 上</td></tr>
-      <tr><td><code>placeOrderWithFacility / facilityConnector</code></td><td>把订单源接到 facility；或给 facility 造一个连接器</td></tr>
+      <tr><td><code>registerImporter/registerAction/registerExporter(name, node)</code></td><td>给节点命名并注册（出图、按名查找用）</td><td>注册</td></tr>
+      <tr><td><code>registerOnOrderFacility(name, fac)</code></td><td>注册一个按单设施</td><td>注册</td></tr>
+      <tr><td><code>importerAsSource</code></td><td>拿一个 importer 的输出端 <code>Source&lt;T&gt;</code></td><td>底层</td></tr>
+      <tr><td><code>actionAsSource / actionAsSink</code></td><td>拿一个 action 的输出端 / 输入端</td><td>底层</td></tr>
+      <tr><td><code>exporterAsSink</code></td><td>拿一个 exporter 的输入端 <code>Sink&lt;T&gt;</code></td><td>底层</td></tr>
+      <tr><td><code>connect(source, sink)</code></td><td>把 source 和 sink 连起来，成为图里真正的「边」</td><td>底层</td></tr>
+      <tr><td><code>execute(name, action, source)</code></td><td>等价于「<code>connect(source, actionAsSink(action))</code> 后返回 <code>actionAsSource(action)</code>」，可链式</td><td>便捷</td></tr>
+      <tr><td><code>importItem / exportItem</code></td><td><code>importerAsSource</code> /（<code>connect</code> + <code>exporterAsSink</code>）的便捷写法</td><td>便捷</td></tr>
+      <tr><td><code>placeOrderWithFacility / facilityConnector</code></td><td>把订单源接到 facility；或给 facility 造一个连接器</td><td>facility 专用</td></tr>
     </tbody>
   </table></div>
 
-  <p>低层的连接方式是把「注册」和「连边」分成两步——先给每个节点起名注册，再拿 source/sink 句柄连边：</p>
+  <p>最底层的连边接口是 <code>connect(source, sink)</code>：先拿 <code>Source</code>/<code>Sink</code> 句柄，再逐条连边。把「注册」和「连边」分成两步：</p>
   <div class="codeblock"><pre><code class="language-cpp">// ① 注册（给节点起名）
 r.registerImporter("numbers", importer);
 r.registerAction("doubleIt", doubleIt);
 r.registerExporter("print", printer);
 
-// ② 连边（无名句柄会按已注册的名字查找）
-r.connect(
-    r.execute(doubleIt, r.importerAsSource(importer))   // numbers → doubleIt
-    , r.exporterAsSink(printer)                          // doubleIt → print
-);</code></pre></div>
+// ② 连边：connect(上游输出, 下游输入)
+r.connect(r.importerAsSource(importer), r.actionAsSink(doubleIt));   // numbers → doubleIt
+r.connect(r.actionAsSource(doubleIt),   r.exporterAsSink(printer));  // doubleIt → print</code></pre></div>
+  <p>上层还有便捷接口 <code>execute</code>：<code>r.execute(action, source)</code> 等价于「先 <code>connect(source, actionAsSink(action))</code>，再返回 <code>actionAsSource(action)</code>」，因此可以把 action 链成一条：</p>
+  <div class="codeblock"><pre><code class="language-cpp">// execute 的链式写法（等价于上面两条 connect）
+auto src = r.execute(doubleIt, r.importerAsSource(importer));   // numbers → doubleIt，并拿到 doubleIt 的输出
+r.connect(std::move(src), r.exporterAsSink(printer));           // doubleIt → print</code></pre></div>
   <p>注意：一个 <code>Source</code> 只能 <code>std::move</code> 一次。要接多个下游，前 N-1 次先 <code>src.clone()</code>，最后一次再 <code>std::move</code>（示例 ex3 演示了这种分支）。</p>
-  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/execute/connect 上。初学者建议先熟悉底层接口，再使用便捷接口。</p></div>
+  <div class="callout"><p><strong>扩展（进阶再学）：</strong>框架还提供两套便捷接口——<code>DeclarativeGraph</code>（用 <code>{节点集合, 边集合}</code> 一次性声明整张图）和 <code>GenericLift</code>（自动推断该用哪种 lift）。它们最终都落到上面这套 register/connect 上。初学者建议先熟悉底层接口，再使用便捷接口。</p></div>
 
   <p>facility 的连接略有不同——订单源经过 facility 再输出，用 <code>placeOrderWithFacility</code> 一次完成连接：</p>
   <div class="codeblock"><pre><code class="language-cpp">r.registerOnOrderFacility("facility", facility);
@@ -735,10 +735,10 @@ r.registerAction("makeOrder", makeOrder);
 r.registerOnOrderFacility("square", square);
 r.registerExporter("print", print);
 
-// 连边：action 链用 execute，facility 用 placeOrderWithFacility
-auto doubled = r.execute(doubleIt, r.importerAsSource(numbers));
-auto orders  = r.execute(makeOrder, std::move(doubled));
-r.placeOrderWithFacility(std::move(orders), square, r.exporterAsSink(print));</code></pre></div>
+// 连边：connect(上游输出, 下游输入)；经过 facility 用 placeOrderWithFacility
+r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));    // numbers → double
+r.connect(r.actionAsSource(doubleIt),   r.actionAsSink(makeOrder));  // double → makeOrder
+r.placeOrderWithFacility(r.actionAsSource(makeOrder), square, r.exporterAsSink(print));  // makeOrder → square → print</code></pre></div>
 
   <details class="codeblock">
     <summary>完整源码（ex7_all_nodes/main.cpp）</summary>
@@ -799,9 +799,9 @@ int main() {
     r.registerExporter("print", print);
 
     // 连边：numbers → double → makeOrder → square(facility) → print
-    auto doubled = r.execute(doubleIt, r.importerAsSource(numbers));
-    auto orders = r.execute(makeOrder, std::move(doubled));
-    r.placeOrderWithFacility(std::move(orders), square, r.exporterAsSink(print));
+    r.connect(r.importerAsSource(numbers), r.actionAsSink(doubleIt));
+    r.connect(r.actionAsSource(doubleIt), r.actionAsSink(makeOrder));
+    r.placeOrderWithFacility(r.actionAsSource(makeOrder), square, r.exporterAsSink(print));
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(3) });
@@ -810,7 +810,7 @@ int main() {
 }</code></pre>
   </details>
 
-  <div class="callout"><p><strong>回顾要点：</strong>① importer 是源头、exporter 是终点，action 是中间的变换，facility 是带标签的按单响应；② 数据在每条边上都有明确类型（本页开头的「数据结构」）；③ action 链用 <code>execute</code>，经过 facility 用 <code>placeOrderWithFacility</code>；④ 所有节点先 <code>registerXxx</code> 注册，再拿 source/sink 句柄连边。完整程序见 <code>tm_examples/tutorial/ex7_all_nodes/</code>。</p></div>
+  <div class="callout"><p><strong>回顾要点：</strong>① importer 是源头、exporter 是终点，action 是中间的变换，facility 是带标签的按单响应；② 数据在每条边上都有明确类型（本页开头的「数据结构」）；③ action 之间的边用 <code>connect(source, actionAsSink)</code>，经过 facility 用 <code>placeOrderWithFacility</code>；④ 所有节点先 <code>registerXxx</code> 注册，再拿 source/sink 句柄连边。完整程序见 <code>tm_examples/tutorial/ex7_all_nodes/</code>。</p></div>
 
   <p class="cmd">ninja -C builddir_release -j4 tutorial/ex7_all_nodes/ex7_all_nodes &amp;&amp; ./tutorial/ex7_all_nodes/ex7_all_nodes</p>
 </section>

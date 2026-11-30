@@ -50,7 +50,8 @@ void runMultiOutput() {
     r.registerImporter("numbers", importer);
     r.registerAction("expand", expand);
     r.registerExporter("print", print);
-    r.connect(r.execute(expand, r.importerAsSource(importer)), r.exporterAsSink(print));
+    r.connect(r.importerAsSource(importer), r.actionAsSink(expand));
+    r.connect(r.actionAsSource(expand), r.exporterAsSink(print));
 
     r.finalize();
     infra::terminationController(infra::TerminateAfterDuration { std::chrono::seconds(2) });
